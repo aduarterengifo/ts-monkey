@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-export const BuiltInFunc = Schema.Literal(
+export const BuiltInFunc = Schema.Literals([
 	"len",
 	"diff",
 	"sin",
@@ -10,6 +10,6 @@ export const BuiltInFunc = Schema.Literal(
 	"exp",
 	"pi",
 	"e",
-);
+]);
 
 export type BuiltInFunc = typeof BuiltInFunc.Type;

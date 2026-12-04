@@ -1,13 +1,16 @@
-import { Effect, Either, Match } from "effect";
-import { decodeUnknownEither } from "effect/Schema";
-import { lexerSymbolSchema } from "../../schemas/chars/next-token";
-import { TokenType } from "../../schemas/token-types/union";
+import { Context, Effect, Layer, Match, Result } from "effect";
+import { decodeUnknownResult } from "effect/Schema";
+import {
+	type LexerNextTokenSymbol,
+	lexerSymbolSchema,
+} from "../../schemas/chars/next-token";
 import type { Token } from "../../schemas/token/unions/all";
+import { TokenType } from "../../schemas/token-types/union";
 import { lookupIndent } from "../tokens";
 import { LexerStateService } from "./state";
 
-export class Lexer extends Effect.Service<Lexer>()("Lexer", {
-	effect: Effect.gen(function* () {
+export class Lexer extends Context.Service<Lexer>()("monkey/Lexer", {
+	make: Effect.gen(function* () {
 		const {
 			getInput,
 			setInput,
@@ -31,10 +34,11 @@ export class Lexer extends Effect.Service<Lexer>()("Lexer", {
 			const input = yield* getInput;
 			const pos2 = yield* getPos2;
 
-			if (pos2 >= input.length) {
+			const ch = input[pos2];
+			if (ch === undefined) {
 				yield* setChar("\0");
 			} else {
-				yield* setChar(input[pos2]);
+				yield* setChar(ch);
 			}
 			yield* setPos1(pos2);
 			yield* incPos2;
@@ -56,7 +60,7 @@ export class Lexer extends Effect.Service<Lexer>()("Lexer", {
 
 		// ---
 
-		const read = (pattern: RegExp, type: string) =>
+		const read = (pattern: RegExp, _type: string) =>
 			Effect.gen(function* () {
 				const position = yield* getPos1;
 				while (pattern.test(yield* getChar)) {
@@ -98,9 +102,7 @@ export class Lexer extends Effect.Service<Lexer>()("Lexer", {
 		const newTokenAndReadChar =
 			(tokenType: TokenType) =>
 			(ch: string): Effect.Effect<Token, never, never> =>
-				readChar.pipe(
-					Effect.flatMap(() => Effect.succeed(newToken(tokenType, ch))),
-				);
+				readChar.pipe(Effect.map(() => newToken(tokenType, ch)));
 
 		const readString = Effect.gen(function* () {
 			const position = yield* getPos1;
@@ -114,6 +116,52 @@ export class Lexer extends Effect.Service<Lexer>()("Lexer", {
 			const input = yield* getInput;
 			return input.slice(position + 1, yield* getPos1);
 		});
+
+		const symbolToToken = Match.fn((sym: LexerNextTokenSymbol) => sym).pipe(
+			Match.when(TokenType.ASSIGN, () =>
+				singleCharLookAhead(
+					TokenType.ASSIGN,
+					TokenType.ASSIGN,
+					TokenType.EQ,
+					TokenType.ASSIGN,
+				),
+			),
+			Match.when(TokenType.BANG, () =>
+				singleCharLookAhead(
+					TokenType.BANG,
+					TokenType.ASSIGN,
+					TokenType.NOT_EQ,
+					TokenType.BANG,
+				),
+			),
+			Match.when(TokenType.ASTERISK, () =>
+				singleCharLookAhead(
+					TokenType.ASTERISK,
+					TokenType.ASTERISK,
+					TokenType.EXPONENT,
+					TokenType.ASTERISK,
+				),
+			),
+			Match.when(TokenType.MINUS, newTokenAndReadChar(TokenType.MINUS)),
+			Match.when(TokenType.EXPONENT, newTokenAndReadChar(TokenType.EXPONENT)),
+			Match.when(TokenType.SLASH, newTokenAndReadChar(TokenType.SLASH)),
+			Match.when(TokenType.LT, newTokenAndReadChar(TokenType.LT)),
+			Match.when(TokenType.GT, newTokenAndReadChar(TokenType.GT)),
+			Match.when(TokenType.SEMICOLON, newTokenAndReadChar(TokenType.SEMICOLON)),
+			Match.when(TokenType.LPAREN, newTokenAndReadChar(TokenType.LPAREN)),
+			Match.when(TokenType.RPAREN, newTokenAndReadChar(TokenType.RPAREN)),
+			Match.when(TokenType.LBRACE, newTokenAndReadChar(TokenType.LBRACE)),
+			Match.when(TokenType.RBRACE, newTokenAndReadChar(TokenType.RBRACE)),
+			Match.when(TokenType.LBRACKET, newTokenAndReadChar(TokenType.LBRACKET)),
+			Match.when(TokenType.RBRACKET, newTokenAndReadChar(TokenType.RBRACKET)),
+			Match.when(TokenType.COMMA, newTokenAndReadChar(TokenType.COMMA)),
+			Match.when(TokenType.PLUS, newTokenAndReadChar(TokenType.PLUS)),
+			Match.when(TokenType.EOF, newTokenAndReadChar(TokenType.EOF)),
+			Match.when(TokenType.QUOTE, function* () {
+				return yield* newTokenAndReadChar(TokenType.STRING)(yield* readString);
+			}),
+			Match.exhaustive,
+		);
 
 		const getStory = Effect.gen(function* () {
 			return {
@@ -129,10 +177,10 @@ export class Lexer extends Effect.Service<Lexer>()("Lexer", {
 				yield* eatWhiteSpace;
 				const ch = yield* getChar;
 
-				const decodedCh = decodeUnknownEither(lexerSymbolSchema)(ch);
+				const decodedCh = decodeUnknownResult(lexerSymbolSchema)(ch);
 
-				const token = yield* Either.match(decodedCh, {
-					onLeft: (left) =>
+				const token = yield* Result.match(decodedCh, {
+					onFailure: (_left) =>
 						Effect.gen(function* () {
 							if (/[a-zA-Z_]/.test(ch)) {
 								const tokenLiteral = yield* readIdentifier;
@@ -143,78 +191,7 @@ export class Lexer extends Effect.Service<Lexer>()("Lexer", {
 							}
 							return yield* newTokenAndReadChar(TokenType.ILLEGAL)("");
 						}),
-					onRight: (right) =>
-						Match.value(right).pipe(
-							Match.when(TokenType.ASSIGN, () =>
-								singleCharLookAhead(
-									TokenType.ASSIGN,
-									TokenType.ASSIGN,
-									TokenType.EQ,
-									TokenType.ASSIGN,
-								),
-							),
-							Match.when(TokenType.BANG, () =>
-								singleCharLookAhead(
-									TokenType.BANG,
-									TokenType.ASSIGN,
-									TokenType.NOT_EQ,
-									TokenType.BANG,
-								),
-							),
-							Match.when(TokenType.ASTERISK, () =>
-								singleCharLookAhead(
-									TokenType.ASTERISK,
-									TokenType.ASTERISK,
-									TokenType.EXPONENT,
-									TokenType.ASTERISK,
-								),
-							),
-							Match.when(TokenType.MINUS, newTokenAndReadChar(TokenType.MINUS)),
-							Match.when(
-								TokenType.EXPONENT,
-								newTokenAndReadChar(TokenType.EXPONENT),
-							),
-							Match.when(TokenType.SLASH, newTokenAndReadChar(TokenType.SLASH)),
-							Match.when(TokenType.LT, newTokenAndReadChar(TokenType.LT)),
-							Match.when(TokenType.GT, newTokenAndReadChar(TokenType.GT)),
-							Match.when(
-								TokenType.SEMICOLON,
-								newTokenAndReadChar(TokenType.SEMICOLON),
-							),
-							Match.when(
-								TokenType.LPAREN,
-								newTokenAndReadChar(TokenType.LPAREN),
-							),
-							Match.when(
-								TokenType.RPAREN,
-								newTokenAndReadChar(TokenType.RPAREN),
-							),
-							Match.when(
-								TokenType.LBRACE,
-								newTokenAndReadChar(TokenType.LBRACE),
-							),
-							Match.when(
-								TokenType.RBRACE,
-								newTokenAndReadChar(TokenType.RBRACE),
-							),
-							Match.when(
-								TokenType.LBRACKET,
-								newTokenAndReadChar(TokenType.LBRACKET),
-							),
-							Match.when(
-								TokenType.RBRACKET,
-								newTokenAndReadChar(TokenType.RBRACKET),
-							),
-							Match.when(TokenType.COMMA, newTokenAndReadChar(TokenType.COMMA)),
-							Match.when(TokenType.PLUS, newTokenAndReadChar(TokenType.PLUS)),
-							Match.when(TokenType.EOF, newTokenAndReadChar(TokenType.EOF)),
-							Match.when(TokenType.QUOTE, function* () {
-								return yield* newTokenAndReadChar(TokenType.STRING)(
-									yield* readString,
-								);
-							}),
-							Match.exhaustive,
-						),
+					onSuccess: symbolToToken,
 				});
 				yield* saveToken(token);
 				return token;
@@ -237,5 +214,8 @@ export class Lexer extends Effect.Service<Lexer>()("Lexer", {
 			nextToken,
 		};
 	}),
-	dependencies: [LexerStateService.Default],
-}) {}
+}) {
+	static readonly Default = Layer.effect(Lexer)(Lexer.make).pipe(
+		Layer.provide(LexerStateService.Default),
+	);
+}

@@ -14,6 +14,6 @@ export interface DiffFunctionObj extends Schema.Struct.Type<typeof fields> {
 
 export const DiffFunctionObj = Schema.TaggedStruct("DiffFunctionObj", {
 	...fields,
-	params: Schema.Array(Schema.suspend((): Schema.Schema<IdentExp> => IdentExp)),
-	body: Schema.suspend((): Schema.Schema<BlockStmt> => BlockStmt),
+	params: Schema.Array(Schema.suspend((): Schema.Codec<IdentExp> => IdentExp)),
+	body: Schema.suspend((): Schema.Codec<BlockStmt> => BlockStmt),
 });

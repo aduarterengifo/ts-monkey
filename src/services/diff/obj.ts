@@ -1,44 +1,45 @@
+import { Effect, Match, Schema } from "effect";
 import { BuiltInDiffFunc } from "@/schemas/built-in/diff";
 import { CallExp } from "@/schemas/nodes/exps/call";
 import { OpInfixExp } from "@/schemas/nodes/exps/infix";
 import { nativeToIntExp } from "@/schemas/nodes/exps/int";
-import { PrefixExp, opPrefixExp } from "@/schemas/nodes/exps/prefix";
+import { opPrefixExp } from "@/schemas/nodes/exps/prefix";
 import { BuiltInObj } from "@/schemas/objs/built-in";
 import { BuiltInCallObj, CallObj } from "@/schemas/objs/call";
 import { IdentObj } from "@/schemas/objs/ident";
 import { InfixObj } from "@/schemas/objs/infix";
 import { IntegerObj, ONE } from "@/schemas/objs/int";
 import {
-	PolynomialObj,
 	chainRule,
 	constantRule,
+	PolynomialObj,
 	powerRule,
 	productRule,
 	quotientRule,
 	sumAndDifferenceRule,
 } from "@/schemas/objs/unions/polynomials";
-import { Effect, Match, Schema } from "effect";
-import type { ParseError } from "effect/ParseResult";
 import { KennethParseError } from "../../errors/kenneth/parse";
 import {
-	IdentExp,
 	expectIdentEquivalence,
+	IdentExp,
 } from "../../schemas/nodes/exps/ident";
 import { TokenType } from "../../schemas/token-types/union";
 import { objInspect } from "../object";
 import { makeLambda } from "./helper";
 
 const baseBuiltInDiffFunc = (x: IdentExp) =>
-	Effect.fn("diff.built-in")(({ fn, args }: CallObj) =>
-		Schema.decodeUnknown(BuiltInObj)(fn).pipe(
+	Effect.fnUntraced(function* ({ fn, args }: CallObj) {
+		return yield* Schema.decodeUnknownEffect(BuiltInObj)(fn).pipe(
 			Effect.flatMap((fn) =>
-				Schema.decodeUnknown(BuiltInDiffFunc)(fn.fn).pipe(
+				Schema.decodeUnknownEffect(BuiltInDiffFunc)(fn.fn).pipe(
 					Effect.flatMap((diffFn) =>
 						Match.value(diffFn).pipe(
 							Match.when(
 								"sin",
-								Effect.fn("diff.sin")(() =>
-									Schema.decodeUnknown(PolynomialObj)(args[0]).pipe(
+								Effect.fnUntraced(function* () {
+									return yield* Schema.decodeUnknownEffect(PolynomialObj)(
+										args[0],
+									).pipe(
 										Effect.flatMap((g) =>
 											Match.value(g).pipe(
 												Match.tag("IdentObj", () =>
@@ -85,13 +86,13 @@ const baseBuiltInDiffFunc = (x: IdentExp) =>
 												),
 											),
 										),
-									),
-								),
+									);
+								}),
 							),
 							Match.when(
 								"cos",
-								Effect.fn("diff.cos")(() =>
-									makeLambda(
+								Effect.fnUntraced(function* () {
+									return yield* makeLambda(
 										x,
 										args,
 										opPrefixExp("-")(
@@ -110,13 +111,13 @@ const baseBuiltInDiffFunc = (x: IdentExp) =>
 												args: [x],
 											}),
 										),
-									),
-								),
+									);
+								}),
 							),
 							Match.when(
 								"tan",
-								Effect.fn("diff.tan")(() =>
-									makeLambda(
+								Effect.fnUntraced(function* () {
+									return yield* makeLambda(
 										x,
 										args,
 										OpInfixExp("/")(nativeToIntExp(1))(
@@ -137,154 +138,161 @@ const baseBuiltInDiffFunc = (x: IdentExp) =>
 												}),
 											)(nativeToIntExp(2)),
 										),
-									),
-								),
+									);
+								}),
 							),
 							Match.when(
 								"ln",
-								Effect.fn("diff.ln")(() =>
-									makeLambda(x, args, OpInfixExp("/")(nativeToIntExp(1))(x)),
-								),
+								Effect.fnUntraced(function* () {
+									return yield* makeLambda(
+										x,
+										args,
+										OpInfixExp("/")(nativeToIntExp(1))(x),
+									);
+								}),
 							),
-							Match.when(
-								"exp",
-								Effect.fn("diff.exp")(() =>
-									Effect.succeed(BuiltInCallObj("exp")(args)),
-								),
+							Match.when("exp", () =>
+								Effect.succeed(BuiltInCallObj("exp")(args)),
 							),
 							Match.exhaustive,
 						),
 					),
 				),
 			),
-			Effect.tap((x) => Effect.log("hit")),
-		),
-	);
+			Effect.tap((_x) => Effect.log("hit")),
+		);
+	});
 
-const processTerm = Effect.fn("diff.process-term")(
-	(exp: PolynomialObj, x: IdentExp) =>
-		Match.value(exp).pipe(
-			Match.tag("IntegerObj", () => constantRule()),
-			Match.tag("IdentObj", () => powerRule(ONE, ONE, x)),
-			Match.tag("InfixObj", ({ left, operator, right }) =>
-				Schema.decodeUnknown(
-					Schema.Literal(TokenType.ASTERISK, TokenType.EXPONENT),
-				)(operator).pipe(
-					Effect.flatMap((operator) =>
-						Match.value(operator).pipe(
-							Match.when(TokenType.ASTERISK, () =>
-								Schema.decodeUnknown(IntegerObj)(left).pipe(
-									Effect.flatMap((coeff) =>
-										Match.value(right).pipe(
-											Match.tag("IdentObj", () => Effect.succeed(coeff)),
-											Match.tag(
-												"InfixObj",
-												({
-													left,
-													operator: secondOperator,
-													right: secondRight,
-												}) =>
-													Effect.all([
-														Schema.decodeUnknown(
-															Schema.Literal(TokenType.EXPONENT),
-														)(secondOperator),
-														Schema.decodeUnknown(IntegerObj)(secondRight),
-													]).pipe(
-														Effect.flatMap(([operator, power]) =>
-															powerRule(coeff, power, x),
-														),
+const processTerm = Effect.fnUntraced(function* (
+	exp: PolynomialObj,
+	x: IdentExp,
+) {
+	return yield* Match.value(exp).pipe(
+		Match.tag("IntegerObj", () => constantRule),
+		Match.tag("IdentObj", () => powerRule(ONE, ONE, x)),
+		Match.tag("InfixObj", ({ left, operator, right }) =>
+			Schema.decodeUnknownEffect(
+				Schema.Literals([TokenType.ASTERISK, TokenType.EXPONENT]),
+			)(operator).pipe(
+				Effect.flatMap((operator) =>
+					Match.value(operator).pipe(
+						Match.when(TokenType.ASTERISK, () =>
+							Schema.decodeUnknownEffect(IntegerObj)(left).pipe(
+								Effect.flatMap((coeff) =>
+									Match.value(right).pipe(
+										Match.tag("IdentObj", () => Effect.succeed(coeff)),
+										Match.tag(
+											"InfixObj",
+											({ operator: secondOperator, right: secondRight }) =>
+												Effect.all([
+													Schema.decodeUnknownEffect(
+														Schema.Literal(TokenType.EXPONENT),
+													)(secondOperator),
+													Schema.decodeUnknownEffect(IntegerObj)(secondRight),
+												]).pipe(
+													Effect.flatMap(([_operator, power]) =>
+														powerRule(coeff, power, x),
 													),
-											),
-											Match.orElse(() =>
-												Effect.fail(
-													new KennethParseError({ message: "failed" }),
 												),
-											),
+										),
+										Match.orElse(() =>
+											Effect.fail(new KennethParseError({ message: "failed" })),
 										),
 									),
 								),
 							),
-							Match.when(TokenType.EXPONENT, () =>
-								Schema.decodeUnknown(IdentObj)(left).pipe(
-									Effect.flatMap(({ identExp }) =>
-										Effect.gen(function* () {
-											yield* expectIdentEquivalence(identExp, x);
+						),
+						Match.when(TokenType.EXPONENT, () =>
+							Schema.decodeUnknownEffect(IdentObj)(left).pipe(
+								Effect.flatMap(({ identExp }) =>
+									Effect.gen(function* () {
+										yield* expectIdentEquivalence(identExp, x);
 
-											const integerObj =
-												yield* Schema.decodeUnknown(IntegerObj)(right);
+										const integerObj =
+											yield* Schema.decodeUnknownEffect(IntegerObj)(right);
 
-											return yield* powerRule(ONE, integerObj, x);
-										}),
-									),
+										return yield* powerRule(ONE, integerObj, x);
+									}),
 								),
 							),
-							Match.exhaustive,
 						),
+						Match.exhaustive,
 					),
 				),
 			),
-			Match.tag("CallObj", baseBuiltInDiffFunc(x)),
-			Match.exhaustive,
 		),
-);
+		Match.tag("CallObj", baseBuiltInDiffFunc(x)),
+		Match.exhaustive,
+	);
+});
 
 // powerRule(ONE, ONE, x)
 
-export const diffPolynomial = Effect.fn("diff.outer")(
-	(
-		obj: PolynomialObj,
-		x: IdentExp,
-	): Effect.Effect<PolynomialObj, ParseError | KennethParseError, never> =>
-		Match.value(obj).pipe(
-			Match.tag("IntegerObj", () => constantRule()), // leaf
-			Match.tag("CallObj", baseBuiltInDiffFunc(x)),
-			Match.tag("IdentObj", () => powerRule(ONE, ONE, x)), // leaf
-			Match.tag("InfixObj", ({ left, operator, right }) =>
-				Effect.all([
-					Schema.decodeUnknown(PolynomialObj)(left),
-					Schema.decodeUnknown(
-						Schema.Literal(
-							TokenType.MINUS,
-							TokenType.PLUS,
-							TokenType.ASTERISK,
-							TokenType.SLASH,
-							TokenType.EXPONENT,
-						),
-					)(operator),
-					Schema.decodeUnknown(PolynomialObj)(right),
-				]).pipe(
-					Effect.flatMap(([left, operator, right]) =>
-						Match.value(operator).pipe(
-							Match.when(TokenType.ASTERISK, () => productRule(left, right, x)),
-							Match.when(TokenType.SLASH, () => quotientRule(left, right, x)),
-							Match.when(TokenType.EXPONENT, (operator) =>
-								Match.value(left).pipe(
-									Match.tag("InfixObj", () =>
-										chainRule(
-											InfixObj.make({
-												left: IdentObj.make({ identExp: x }),
-												operator,
-												right,
-											}),
-											left,
-											x,
-										),
+export const diffPolynomialStep: (
+	obj: PolynomialObj,
+	x: IdentExp,
+) => Effect.Effect<
+	PolynomialObj,
+	Schema.SchemaError | KennethParseError,
+	never
+> = Effect.fnUntraced(function* (obj: PolynomialObj, x: IdentExp) {
+	return yield* Match.value(obj).pipe(
+		Match.tag("IntegerObj", () => constantRule), // leaf
+		Match.tag("CallObj", baseBuiltInDiffFunc(x)),
+		Match.tag("IdentObj", () => powerRule(ONE, ONE, x)), // leaf
+		Match.tag("InfixObj", ({ left, operator, right }) =>
+			Effect.all([
+				Schema.decodeUnknownEffect(PolynomialObj)(left),
+				Schema.decodeUnknownEffect(
+					Schema.Literals([
+						TokenType.MINUS,
+						TokenType.PLUS,
+						TokenType.ASTERISK,
+						TokenType.SLASH,
+						TokenType.EXPONENT,
+					]),
+				)(operator),
+				Schema.decodeUnknownEffect(PolynomialObj)(right),
+			]).pipe(
+				Effect.flatMap(([left, operator, right]) =>
+					Match.value(operator).pipe(
+						Match.when(TokenType.ASTERISK, () => productRule(left, right, x)),
+						Match.when(TokenType.SLASH, () => quotientRule(left, right, x)),
+						Match.when(TokenType.EXPONENT, (operator) =>
+							Match.value(left).pipe(
+								Match.tag("InfixObj", () =>
+									chainRule(
+										InfixObj.make({
+											left: IdentObj.make({ identExp: x }),
+											operator,
+											right,
+										}),
+										left,
+										x,
 									),
-									Match.orElse(() => processTerm(obj, x)),
 								),
+								Match.orElse(() => processTerm(obj, x)),
 							),
-							Match.when(TokenType.PLUS, (plus) =>
-								sumAndDifferenceRule(left, right, x, plus),
-							),
-							Match.when(TokenType.MINUS, (minus) =>
-								sumAndDifferenceRule(left, right, x, minus),
-							),
-							Match.exhaustive,
 						),
+						Match.when(TokenType.PLUS, (plus) =>
+							sumAndDifferenceRule(left, right, x, plus),
+						),
+						Match.when(TokenType.MINUS, (minus) =>
+							sumAndDifferenceRule(left, right, x, minus),
+						),
+						Match.exhaustive,
 					),
 				),
 			),
-			Match.exhaustive,
-			Effect.tap((x) => Effect.log("outer obj", objInspect(obj))),
 		),
-);
+		Match.exhaustive,
+		Effect.tap((_x) => Effect.log("outer obj", objInspect(obj))),
+	);
+});
+
+export const diffPolynomial = Effect.fn("diff.outer")(function* (
+	obj: PolynomialObj,
+	x: IdentExp,
+) {
+	return yield* diffPolynomialStep(obj, x);
+});

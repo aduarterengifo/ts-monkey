@@ -1,15 +1,14 @@
+import { Effect, Match, Schema } from "effect";
+import { DiffExp } from "@/schemas/nodes/exps/diff";
+import { IdentExp } from "@/schemas/nodes/exps/ident";
+import { BlockStmt } from "@/schemas/nodes/stmts/block";
+import { ExpStmt } from "@/schemas/nodes/stmts/exp";
 import { ArrayObj } from "@/schemas/objs/array";
 import { BuiltInObj } from "@/schemas/objs/built-in";
-import { ErrorObj } from "@/schemas/objs/error";
 import { FunctionObj } from "@/schemas/objs/function";
 import { IntegerObj } from "@/schemas/objs/int";
 import { StringObj } from "@/schemas/objs/string";
 import type { Obj } from "@/schemas/objs/union";
-import { Effect, Match, Schema } from "effect";
-import { DiffExp } from "src/schemas/nodes/exps/diff";
-import { IdentExp } from "src/schemas/nodes/exps/ident";
-import { BlockStmt } from "src/schemas/nodes/stmts/block";
-import { ExpStmt } from "src/schemas/nodes/stmts/exp";
 import type { Environment } from "./environment";
 
 // Where does this fit.
@@ -18,10 +17,8 @@ import type { Environment } from "./environment";
 const makeUnaryMathFunction =
 	(mathFn: (x: number) => number) =>
 	(...args: Obj[]) =>
-		Schema.decodeUnknown(Schema.Tuple(IntegerObj))(args).pipe(
-			Effect.flatMap(([{ value }]) =>
-				Effect.succeed(IntegerObj.make({ value: mathFn(value) })),
-			),
+		Schema.decodeUnknownEffect(Schema.Tuple([IntegerObj]))(args).pipe(
+			Effect.map(([{ value }]) => IntegerObj.make({ value: mathFn(value) })),
 		);
 
 const sin = makeUnaryMathFunction(Math.sin);
@@ -32,21 +29,21 @@ const exp = makeUnaryMathFunction(Math.exp);
 
 const makeConstantFunction =
 	(value: number) =>
-	(...args: Obj[]) =>
+	(..._args: Obj[]) =>
 		Effect.succeed(IntegerObj.make({ value })); // to get around not having decimals.
 
 const pi = makeConstantFunction(Math.PI);
 const e = makeConstantFunction(Math.E);
 
 const diff = (...args: Obj[]) =>
-	Schema.decodeUnknown(
-		Schema.Tuple(
+	Schema.decodeUnknownEffect(
+		Schema.Tuple([
 			Schema.Struct({
-				params: Schema.Tuple(IdentExp), // of a single ident.
+				params: Schema.Tuple([IdentExp]), // of a single ident.
 				body: BlockStmt,
 				env: Schema.Unknown, // setting this to env blows everything up
 			}),
-		),
+		]),
 	)(args).pipe(
 		Effect.flatMap(
 			([
@@ -60,9 +57,9 @@ const diff = (...args: Obj[]) =>
 					// suppose instead I
 
 					// ASSUME THERE IS ONLY A SINGLE STATEMENT - FOR NOW
-					const expStmt = (yield* Schema.decodeUnknown(Schema.Tuple(ExpStmt))(
-						statements,
-					))[0];
+					const expStmt = (yield* Schema.decodeUnknownEffect(
+						Schema.Tuple([ExpStmt]),
+					)(statements))[0];
 
 					const newBody = BlockStmt.make({
 						token,
@@ -104,9 +101,9 @@ export const builtins = {
 
 export const builtInFnMap = {
 	len: (...args: Obj[]) =>
-		Schema.decodeUnknown(Schema.Tuple(Schema.Union(StringObj, ArrayObj)))(
-			args,
-		).pipe(
+		Schema.decodeUnknownEffect(
+			Schema.Tuple([Schema.Union([StringObj, ArrayObj])]),
+		)(args).pipe(
 			Effect.flatMap(([firstArg]) =>
 				Match.value(firstArg).pipe(
 					Match.tag("StringObj", (strObj) =>
@@ -131,4 +128,4 @@ export const builtInFnMap = {
 
 const builtinKeys = Object.keys(builtins) as (keyof typeof builtins)[]; // hack
 
-export const builtinsKeySchema = Schema.Literal(...builtinKeys);
+export const builtinsKeySchema = Schema.Literals(builtinKeys);

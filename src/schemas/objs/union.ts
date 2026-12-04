@@ -34,20 +34,19 @@ export type ObjEncoded =
 	| ArrayObjEncoded
 	| CallObjEncoded;
 
-export const Obj = Schema.suspend(
-	(): Schema.Schema<Obj, ObjEncoded> =>
-		Schema.Union(
-			BooleanObj,
-			BuiltInObj,
-			ErrorObj,
-			FunctionObj,
-			IntegerObj,
-			NullObj,
-			ReturnObj,
-			StringObj,
-			IdentObj,
-			InfixObj,
-			ArrayObj,
-			CallObj,
-		),
+export const Obj = Schema.suspend((): Schema.Codec<Obj, ObjEncoded> =>
+	Schema.Union([
+		BooleanObj,
+		BuiltInObj,
+		ErrorObj,
+		FunctionObj,
+		IntegerObj,
+		NullObj,
+		ReturnObj,
+		StringObj,
+		IdentObj,
+		InfixObj,
+		ArrayObj,
+		CallObj,
+	]),
 );

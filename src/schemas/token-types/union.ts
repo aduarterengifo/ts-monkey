@@ -1,13 +1,13 @@
-import { Schema } from 'effect'
+import { Schema } from "effect";
 
-import { finiteTokenTypeSchema, FiniteTokenType } from './finite'
-import { infiniteTokenTypeSchema, InfiniteTokenType } from './infinite'
+import { FiniteTokenType, finiteTokenTypeSchema } from "./finite";
+import { InfiniteTokenType, infiniteTokenTypeSchema } from "./infinite";
 
-export const tokenTypeSchema = Schema.Union(
+export const tokenTypeSchema = Schema.Union([
 	finiteTokenTypeSchema,
 	infiniteTokenTypeSchema,
-)
+]);
 
-export type TokenType = typeof tokenTypeSchema.Type
+export type TokenType = typeof tokenTypeSchema.Type;
 
-export const TokenType = { ...FiniteTokenType, ...InfiniteTokenType }
+export const TokenType = { ...FiniteTokenType, ...InfiniteTokenType };

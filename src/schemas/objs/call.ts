@@ -2,7 +2,6 @@
 
 import { Schema } from "effect";
 import type { BuiltInFunc } from "../built-in";
-import type { Exp } from "../nodes/exps/union";
 import { BuiltInObj } from "./built-in";
 import { FunctionObj, type FunctionObjEncoded } from "./function";
 import { Obj, type ObjEncoded } from "./union";
@@ -21,12 +20,12 @@ export interface CallObjEncoded {
 
 export const CallObj = Schema.TaggedStruct("CallObj", {
 	fn: Schema.suspend(
-		(): Schema.Schema<
+		(): Schema.Codec<
 			FunctionObj | BuiltInObj,
 			FunctionObjEncoded | BuiltInObj
-		> => Schema.Union(FunctionObj, BuiltInObj),
+		> => Schema.Union([FunctionObj, BuiltInObj]),
 	),
-	args: Schema.Array(Schema.suspend((): Schema.Schema<Obj, ObjEncoded> => Obj)),
+	args: Schema.Array(Schema.suspend((): Schema.Codec<Obj, ObjEncoded> => Obj)),
 });
 
 export const BuiltInCallObj = (fn: BuiltInFunc) => (args: readonly Obj[]) =>

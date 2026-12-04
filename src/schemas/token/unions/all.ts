@@ -1,10 +1,10 @@
-import { Schema } from 'effect'
+import { Schema } from "effect";
 
-import { tokenTypeSchema } from 'src/schemas/token-types/union'
+import { tokenTypeSchema } from "@/schemas/token-types/union";
 
 export const tokenSchema = Schema.Struct({
 	_tag: tokenTypeSchema,
-	literal: Schema.Union(Schema.String, Schema.Number),
-})
+	literal: Schema.Union([Schema.String, Schema.Finite]),
+});
 
-export type Token = typeof tokenSchema.Type
+export type Token = typeof tokenSchema.Type;

@@ -10,5 +10,5 @@ export type ReturnStmt = {
 
 export const ReturnStmt = Schema.TaggedStruct("ReturnStmt", {
 	token: tokenSchema,
-	value: Schema.suspend((): Schema.Schema<Exp> => Exp),
+	value: Schema.suspend((): Schema.Codec<Exp> => Exp),
 });

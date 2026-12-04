@@ -1,8 +1,7 @@
-import { ConstantExp } from "@/schemas/nodes/exps/unions/constant";
 import { Effect, Schema } from "effect";
-import { KennethParseError } from "src/errors/kenneth/parse";
-import { InfixExp } from "src/schemas/nodes/exps/infix";
-import type { Exp } from "src/schemas/nodes/exps/union";
+import { KennethParseError } from "@/errors/kenneth/parse";
+import { InfixExp } from "@/schemas/nodes/exps/infix";
+import type { Exp } from "@/schemas/nodes/exps/union";
 import { testLiteralExpression } from "./test-literal-expression";
 
 export const testInfixExp = (
@@ -12,7 +11,7 @@ export const testInfixExp = (
 	right: string | number | boolean,
 ) =>
 	Effect.gen(function* () {
-		const infixExp = yield* Schema.decodeUnknown(InfixExp)(exp);
+		const infixExp = yield* Schema.decodeUnknownEffect(InfixExp)(exp);
 		yield* testLiteralExpression(infixExp.left, left);
 
 		if (infixExp.operator !== operator) {

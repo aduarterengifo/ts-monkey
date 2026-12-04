@@ -13,6 +13,6 @@ export interface ArrayObjEncoded {
 
 export const ArrayObj = Schema.TaggedStruct("ArrayObj", {
 	elements: Schema.Array(
-		Schema.suspend((): Schema.Schema<Obj, ObjEncoded> => Obj),
+		Schema.suspend((): Schema.Codec<Obj, ObjEncoded> => Obj),
 	),
 });

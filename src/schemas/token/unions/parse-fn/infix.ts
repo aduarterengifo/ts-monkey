@@ -11,7 +11,7 @@ import { notEqTokenSchema } from "../../not-eq";
 import { plusTokenSchema } from "../../plus";
 import { slashTokenSchema } from "../../slash";
 
-export const infixParseFnTokenSchema = Schema.Union(
+export const infixParseFnTokenSchema = Schema.Union([
 	plusTokenSchema,
 	minusTokenSchema,
 	slashTokenSchema,
@@ -23,6 +23,6 @@ export const infixParseFnTokenSchema = Schema.Union(
 	lpTokenSchema,
 	exponentTokenSchema,
 	LBRACKET,
-);
+]);
 
 export type InfixParseFnToken = typeof infixParseFnTokenSchema.Type;

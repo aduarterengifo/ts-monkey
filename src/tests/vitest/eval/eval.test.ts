@@ -1,4 +1,6 @@
-import { KennethEvalError } from "@/errors/kenneth/eval";
+import { describe, expect, it } from "@effect/vitest";
+import { Cause, Effect, Exit, Match, Schema } from "effect";
+import type { KennethEvalError } from "@/errors/kenneth/eval";
 import { defaultLayer } from "@/layers/default";
 import { nodeString } from "@/schemas/nodes/union";
 import { ArrayObj } from "@/schemas/objs/array";
@@ -10,9 +12,7 @@ import {
 	expectStrObjEq,
 } from "@/services/expectations/obj/eq";
 import { secSquared } from "@/services/math";
-import { testIntegerObject, testNullOject } from "@/tests/evaluator/utils";
-import { describe, expect, it } from "@effect/vitest";
-import { Cause, Effect, Exit, Match, Schema } from "effect";
+import { testNullOject } from "@/tests/evaluator/utils";
 
 const evalP = (input: string) =>
 	Effect.gen(function* () {
@@ -164,7 +164,7 @@ describe("eval", () => {
 				["foobar", "identifier not found: foobar"],
 			] as const;
 
-			for (const [input, expected] of tests) {
+			for (const [input] of tests) {
 				it.effect(input, () =>
 					Effect.gen(function* () {
 						const result = yield* Effect.exit(evalP(input));
@@ -172,7 +172,7 @@ describe("eval", () => {
 						Exit.match(result, {
 							onFailure: (cause) =>
 								`Exited with failure state: ${Cause.pretty(cause)}`,
-							onSuccess: (value) => expect(true).toBe(false),
+							onSuccess: (_value) => expect(true).toBe(false),
 						});
 					}),
 				);
@@ -182,11 +182,11 @@ describe("eval", () => {
 			const tests = [
 				["5 + true;", "type mismatch: IntegerObj + BooleanObj"],
 				["5 + true; 5;", "type mismatch: IntegerObj + BooleanObj"],
-				["true + false;", "unknown operator: BOOLEAN + BOOLEAN"],
-				["5; true + false; 5", "unknown operator: BOOLEAN + BOOLEAN"],
+				["true + false;", "unknown operator: BooleanObj + BooleanObj"],
+				["5; true + false; 5", "unknown operator: BooleanObj + BooleanObj"],
 				[
 					"if (10 > 1) { true + false; }",
-					"unknown operator: BOOLEAN + BOOLEAN",
+					"unknown operator: BooleanObj + BooleanObj",
 				],
 				[
 					`
@@ -198,7 +198,7 @@ describe("eval", () => {
 			  return 1;
 			}
 			`,
-					"unknown operator: BOOLEAN + BOOLEAN",
+					"unknown operator: BooleanObj + BooleanObj",
 				],
 			] as const;
 
@@ -206,9 +206,17 @@ describe("eval", () => {
 				it.effect(input, () =>
 					Effect.gen(function* () {
 						const result = yield* Effect.exit(evalP(input));
-						expect(result).toStrictEqual(
-							Exit.fail(new KennethEvalError({ message: expected })),
-						);
+						// v4 attaches StackTrace annotations to Cause.Fail when
+						// Effect.withSpan is used; compare the failure error directly
+						// instead of the whole Exit shape.
+						expect(Exit.isFailure(result)).toBe(true);
+						if (Exit.isFailure(result)) {
+							const fails = result.cause.reasons.filter(
+								Cause.isFailReason,
+							) as Cause.Fail<KennethEvalError>[];
+							expect(fails.length).toBeGreaterThan(0);
+							expect(fails[0]?.error.message).toBe(expected);
+						}
 					}),
 				);
 			}
@@ -271,7 +279,7 @@ describe("eval", () => {
 				['len("one", "two")', "wrong number of arguments. got=2, want=1"],
 			] as const;
 
-			for (const [input, expected] of tests) {
+			for (const [input] of tests) {
 				it.effect(input, () =>
 					Effect.gen(function* () {
 						const result = yield* Effect.exit(evalP(input));
@@ -279,7 +287,7 @@ describe("eval", () => {
 						Exit.match(result, {
 							onFailure: (cause) =>
 								`Exited with failure state: ${Cause.pretty(cause)}`,
-							onSuccess: (value) => expect(true).toBe(false),
+							onSuccess: (_value) => expect(true).toBe(false),
 						});
 					}),
 				);
@@ -516,7 +524,7 @@ describe("eval", () => {
 				["[1, 2, 3][3]", null],
 				["[1, 2, 3][-1]", null],
 			] as const;
-			for (const [input, expected] of tests) {
+			for (const [input] of tests) {
 				it.effect(input, () =>
 					Effect.gen(function* () {
 						const result = yield* Effect.exit(evalP(input));
@@ -524,7 +532,7 @@ describe("eval", () => {
 						Exit.match(result, {
 							onFailure: (cause) =>
 								`Exited with failure state: ${Cause.pretty(cause)}`,
-							onSuccess: (value) => expect(true).toBe(false),
+							onSuccess: (_value) => expect(true).toBe(false),
 						});
 					}),
 				);
@@ -537,9 +545,11 @@ describe("eval", () => {
 			Effect.flatMap((evaluated) =>
 				Effect.gen(function* () {
 					const { params, body } =
-						yield* Schema.decodeUnknown(FunctionObj)(evaluated);
+						yield* Schema.decodeUnknownEffect(FunctionObj)(evaluated);
 					expect(params.length).toBe(1);
-					expect(nodeString(params[0])).toBe("x");
+					const [param0] = params;
+					if (!param0) throw new Error("expected 1 parameter");
+					expect(nodeString(param0)).toBe("x");
 					expect(nodeString(body)).toBe("(x + 2)");
 				}),
 			),
@@ -564,13 +574,16 @@ describe("eval", () => {
 		evalP("[1, 2 * 2, 3 + 3]").pipe(
 			Effect.flatMap((evaluated) =>
 				Effect.gen(function* () {
-					const arrayObj = yield* Schema.decodeUnknown(ArrayObj)(evaluated);
+					const arrayObj =
+						yield* Schema.decodeUnknownEffect(ArrayObj)(evaluated);
 
 					expect(arrayObj.elements.length).toBe(3);
 
-					yield* expectIntObjEq(arrayObj.elements[0], 1);
-					yield* expectIntObjEq(arrayObj.elements[1], 4);
-					yield* expectIntObjEq(arrayObj.elements[2], 6);
+					const [el0, el1, el2] = arrayObj.elements;
+					if (!el0 || !el1 || !el2) throw new Error("expected 3 elements");
+					yield* expectIntObjEq(el0, 1);
+					yield* expectIntObjEq(el1, 4);
+					yield* expectIntObjEq(el2, 6);
 				}),
 			),
 		),

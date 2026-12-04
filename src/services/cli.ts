@@ -1,60 +1,48 @@
-// Import necessary modules from the libraries
-import { Args, Command } from "@effect/cli";
-import { Terminal } from "@effect/platform";
-import { BunContext, BunRuntime } from "@effect/platform-bun";
-import { Console, Effect, Layer } from "effect";
+import { BunRuntime, BunServices } from "@effect/platform-bun";
+import { Console, Effect } from "effect";
+import { Terminal } from "effect/Terminal";
+import { Argument, Command } from "effect/cli";
 import { Eval } from "./evaluator";
 import { objInspect } from "./object";
 import { createEnvironment } from "./object/environment";
 import { Parser } from "./parser";
 import { PROMPT } from "./repl/constants";
 
-// Define the top-level command
 const topLevel = Command.make("hello-world", {}, () =>
 	Console.log("Hello friend, welcome to the Monkey programming language"),
 );
 
-// Define a text argument
-const text = Args.text({ name: "text" });
+const text = Argument.String("text");
 
-// Create a command that logs the provided text argument to the console
-// this takes text I want to return tokens on input
 const echoCommand = Command.make("echo", { text }, ({ text }) =>
 	Console.log(text),
 );
 
-const replCommand = Command.make(
-	"repl",
-	{},
-	() =>
-		Effect.gen(function* () {
-			const terminal = yield* Terminal.Terminal;
-			const env = createEnvironment();
-			while (true) {
-				yield* terminal.display(`${PROMPT}`);
-				const input = yield* terminal.readLine;
-				const parser = yield* Parser;
-				yield* parser.init(input);
-				const program = yield* parser.parseProgram;
-				const evaluation = yield* Eval(program)(env, undefined);
-				yield* Console.log(objInspect(evaluation));
-			}
-		}),
-	// Console.log(input),
+const replCommand = Command.make("repl", {}, () =>
+	Effect.gen(function* () {
+		const terminal = yield* Terminal;
+		const env = createEnvironment();
+		while (true) {
+			yield* terminal.display(`${PROMPT}`);
+			const input = yield* terminal.readLine;
+			const parser = yield* Parser;
+			yield* parser.init(input);
+			const program = yield* parser.parseProgram;
+			const evaluation = yield* Eval(program)(env);
+			yield* Console.log(objInspect(evaluation));
+		}
+	}),
 );
 
 const command = topLevel.pipe(
 	Command.withSubcommands([echoCommand, replCommand]),
 );
 
-// Set up the CLI application
 const cli = Command.run(command, {
-	name: "Hello World CLI",
-	version: "v1.0.0",
+	version: "1.0.0",
 });
 
-// Prepare and run the CLI application
-cli(process.argv).pipe(
-	Effect.provide(Layer.mergeAll(Parser.Default, BunContext.layer)),
+cli.pipe(
+	Effect.provide([Parser.Default, BunServices.layer]),
 	BunRuntime.runMain,
 );

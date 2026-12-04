@@ -1,3 +1,5 @@
+import { describe, expect, it } from "@effect/vitest";
+import { Effect, Schema } from "effect";
 import { defaultLayer } from "@/layers/default";
 import { IndexExp } from "@/schemas/nodes/exps";
 import { ArrayExp } from "@/schemas/nodes/exps/array";
@@ -20,8 +22,6 @@ import {
 } from "@/services/expectations/exp/eq";
 import { Parser } from "@/services/parser";
 import { testInfixExp } from "@/tests/parser/utils/test-infix-expression";
-import { describe, expect, it } from "@effect/vitest";
-import { Effect, Schema } from "effect";
 import { getExpFromProgram } from "./helper";
 
 describe("parse", () => {
@@ -67,12 +67,12 @@ describe("parse", () => {
 					condition,
 					alternative,
 					consequence: { statements },
-				} = yield* Schema.decodeUnknown(IfExp)(exp);
+				} = yield* Schema.decodeUnknownEffect(IfExp)(exp);
 
 				yield* testInfixExp(condition, "x", TokenType.LT, "y");
 
-				const [consequence] = yield* Schema.decodeUnknown(
-					Schema.Tuple(ExpStmt),
+				const [consequence] = yield* Schema.decodeUnknownEffect(
+					Schema.Tuple([ExpStmt]),
 				)(statements);
 
 				yield* expectIdentExpEq(consequence.expression, "x");
@@ -89,18 +89,18 @@ describe("parse", () => {
 					condition,
 					alternative,
 					consequence: { statements },
-				} = yield* Schema.decodeUnknown(IfExp)(exp);
+				} = yield* Schema.decodeUnknownEffect(IfExp)(exp);
 
 				yield* testInfixExp(condition, "x", TokenType.LT, "y");
 
-				const [{ expression }] = yield* Schema.decodeUnknown(
-					Schema.Tuple(ExpStmt),
+				const [{ expression }] = yield* Schema.decodeUnknownEffect(
+					Schema.Tuple([ExpStmt]),
 				)(statements);
 
 				yield* expectIdentExpEq(expression, "x");
 
-				const [{ expression: altExp }] = yield* Schema.decodeUnknown(
-					Schema.Tuple(ExpStmt),
+				const [{ expression: altExp }] = yield* Schema.decodeUnknownEffect(
+					Schema.Tuple([ExpStmt]),
 				)(alternative?.statements);
 
 				yield* expectIdentExpEq(altExp, "y");
@@ -121,25 +121,25 @@ describe("parse", () => {
 					condition,
 					alternative,
 					consequence: { statements },
-				} = yield* Schema.decodeUnknown(IfExp)(exp);
+				} = yield* Schema.decodeUnknownEffect(IfExp)(exp);
 
-				yield* testInfixExp(condition, "10", TokenType.GT, " 1");
+				yield* testInfixExp(condition, 11, TokenType.GT, 1);
 
-				const [{ expression }, returnStmt] = yield* Schema.decodeUnknown(
-					Schema.Tuple(ExpStmt, ReturnStmt),
+				const [{ expression }, returnStmt] = yield* Schema.decodeUnknownEffect(
+					Schema.Tuple([ExpStmt, ReturnStmt]),
 				)(statements);
 
 				const consequence1IfExp =
-					yield* Schema.decodeUnknown(IfExp)(expression);
+					yield* Schema.decodeUnknownEffect(IfExp)(expression);
 
-				const consequence1IfExpCondition = yield* Schema.decodeUnknown(
+				const consequence1IfExpCondition = yield* Schema.decodeUnknownEffect(
 					InfixExp,
 				)(consequence1IfExp.condition);
 
-				yield* testInfixExp(consequence1IfExpCondition, "10", ">", "1");
+				yield* testInfixExp(consequence1IfExpCondition, 10, ">", 1);
 
-				const [innerFirstConsequence] = yield* Schema.decodeUnknown(
-					Schema.Tuple(ReturnStmt),
+				const [innerFirstConsequence] = yield* Schema.decodeUnknownEffect(
+					Schema.Tuple([ReturnStmt]),
 				)(consequence1IfExp.consequence.statements);
 
 				expect(tokenLiteral(innerFirstConsequence)).toBe("return");
@@ -160,18 +160,20 @@ describe("parse", () => {
 			const {
 				parameters,
 				body: { statements },
-			} = yield* Schema.decodeUnknown(FuncExp)(exp);
+			} = yield* Schema.decodeUnknownEffect(FuncExp)(exp);
 
 			expect(parameters.length).toBe(2);
 
-			yield* expectIdentExpEq(parameters[0], "x");
-			yield* expectIdentExpEq(parameters[1], "y");
+			const [p0, p1] = parameters;
+			if (!p0 || !p1) throw new Error("expected 2 parameters");
+			yield* expectIdentExpEq(p0, "x");
+			yield* expectIdentExpEq(p1, "y");
 
-			const [{ expression }] = yield* Schema.decodeUnknown(
-				Schema.Tuple(ExpStmt),
+			const [{ expression }] = yield* Schema.decodeUnknownEffect(
+				Schema.Tuple([ExpStmt]),
 			)(statements);
 
-			const infixExp = yield* Schema.decodeUnknown(InfixExp)(expression);
+			const infixExp = yield* Schema.decodeUnknownEffect(InfixExp)(expression);
 
 			yield* testInfixExp(infixExp, "x", "+", "y");
 		}).pipe(Effect.provide(defaultLayer)),
@@ -180,15 +182,17 @@ describe("parse", () => {
 		Effect.gen(function* () {
 			const exp = yield* getExpFromProgram("add(1, 2 * 3, 4 + 5);");
 
-			const { fn, args } = yield* Schema.decodeUnknown(CallExp)(exp);
+			const { fn, args } = yield* Schema.decodeUnknownEffect(CallExp)(exp);
 
 			yield* expectIdentExpEq(fn, "add");
 
 			expect(args.length).toBe(3);
 
-			yield* expectIntExpEq(args[0], 1);
-			yield* testInfixExp(args[1], 2, TokenType.ASTERISK, 3);
-			yield* testInfixExp(args[2], 4, TokenType.PLUS, 5);
+			const [a0, a1, a2] = args;
+			if (!a0 || !a1 || !a2) throw new Error("expected 3 args");
+			yield* expectIntExpEq(a0, 1);
+			yield* testInfixExp(a1, 2, TokenType.ASTERISK, 3);
+			yield* testInfixExp(a2, 4, TokenType.PLUS, 5);
 		}).pipe(Effect.provide(defaultLayer)),
 	);
 	it.effect("StrExp", () =>
@@ -214,20 +218,22 @@ describe("parse", () => {
 		Effect.gen(function* () {
 			const exp = yield* getExpFromProgram("[1, 2 * 2, 3 + 3]");
 
-			const { elements } = yield* Schema.decodeUnknown(ArrayExp)(exp);
+			const { elements } = yield* Schema.decodeUnknownEffect(ArrayExp)(exp);
 
 			expect(elements.length).toBe(3);
 
-			yield* expectIntExpEq(elements[0], 1);
-			yield* testInfixExp(elements[1], 2, TokenType.ASTERISK, 2);
-			yield* testInfixExp(elements[2], 3, TokenType.PLUS, 3);
+			const [el0, el1, el2] = elements;
+			if (!el0 || !el1 || !el2) throw new Error("expected 3 elements");
+			yield* expectIntExpEq(el0, 1);
+			yield* testInfixExp(el1, 2, TokenType.ASTERISK, 2);
+			yield* testInfixExp(el2, 3, TokenType.PLUS, 3);
 		}).pipe(Effect.provide(defaultLayer)),
 	);
 	it.effect("IndexExp", () =>
 		Effect.gen(function* () {
 			const exp = yield* getExpFromProgram("myArray[1 + 1]");
 
-			const { left, index } = yield* Schema.decodeUnknown(IndexExp)(exp);
+			const { left, index } = yield* Schema.decodeUnknownEffect(IndexExp)(exp);
 
 			yield* expectIdentExpEq(left, "myArray");
 			yield* testInfixExp(index, 1, TokenType.PLUS, 1);

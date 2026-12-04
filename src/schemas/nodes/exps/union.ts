@@ -10,7 +10,7 @@ import { IfExp } from "./if";
 import { InfixExp } from "./infix";
 import { IntExp, nativeToIntExp } from "./int";
 import { PrefixExp } from "./prefix";
-import { StrExp, nativeToStrExp } from "./str";
+import { nativeToStrExp, StrExp } from "./str";
 
 export type Exp =
 	| BoolExp
@@ -26,22 +26,21 @@ export type Exp =
 	| ArrayExp
 	| IndexExp;
 
-export const Exp = Schema.suspend(
-	(): Schema.Schema<Exp> =>
-		Schema.Union(
-			BoolExp,
-			CallExp,
-			FuncExp,
-			IdentExp,
-			IfExp,
-			InfixExp,
-			IntExp,
-			PrefixExp,
-			StrExp,
-			DiffExp,
-			ArrayExp,
-			IndexExp,
-		),
+export const Exp = Schema.suspend((): Schema.Codec<Exp> =>
+	Schema.Union([
+		BoolExp,
+		CallExp,
+		FuncExp,
+		IdentExp,
+		IfExp,
+		InfixExp,
+		IntExp,
+		PrefixExp,
+		StrExp,
+		DiffExp,
+		ArrayExp,
+		IndexExp,
+	]),
 );
 
 export const { $is: isExp, $match: matchExp } = Data.taggedEnum<Exp>();
@@ -64,16 +63,16 @@ type NativeToExpReturn<T> = T extends boolean
 			? StrExp
 			: never;
 
-function nativeToExpImpl(
+const nativeToExpImpl: (
 	native: number | boolean | string,
-): BoolExp | IntExp | StrExp {
-	return Match.value(native).pipe(
-		Match.when(Match.boolean, (bool) => nativeToBoolExp(bool)),
-		Match.when(Match.number, (num) => nativeToIntExp(num)),
-		Match.when(Match.string, (str) => nativeToStrExp(str)),
-		Match.exhaustive,
-	);
-}
+) => BoolExp | IntExp | StrExp = Match.fn(
+	(native: number | boolean | string) => native,
+).pipe(
+	Match.when(Match.boolean, (bool) => nativeToBoolExp(bool)),
+	Match.when(Match.number, (num) => nativeToIntExp(num)),
+	Match.when(Match.string, (str) => nativeToStrExp(str)),
+	Match.exhaustive,
+);
 
 export function nativeToExp<T extends number | boolean | string>(
 	native: T,

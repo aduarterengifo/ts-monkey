@@ -11,7 +11,7 @@ export interface ReturnObjEncoded {
 }
 
 export const ReturnObj = Schema.TaggedStruct("ReturnObj", {
-	value: Schema.suspend((): Schema.Schema<Obj, ObjEncoded> => Obj),
+	value: Schema.suspend((): Schema.Codec<Obj, ObjEncoded> => Obj),
 });
 
 //export type ReturnObj = typeof returnObjSchema.Type

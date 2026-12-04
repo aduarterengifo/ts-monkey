@@ -1,12 +1,12 @@
-import { nodeString, tokenLiteral } from "@/schemas/nodes/union";
 import { Effect } from "effect";
-import { KennethParseError } from "src/errors/kenneth/parse";
-import type { Exp } from "src/schemas/nodes/exps/union";
-import { isIdentExpression } from "src/services/ast";
+import { KennethParseError } from "@/errors/kenneth/parse";
+import type { Exp } from "@/schemas/nodes/exps/union";
+import { nodeString, tokenLiteral } from "@/schemas/nodes/union";
+import { isIdentExpression } from "@/services/ast";
 
 export const testIdentExp = (expression: Exp, value: string) =>
-	Effect.gen(function* () {
-		return yield* !isIdentExpression(expression)
+	Effect.suspend(() =>
+		!isIdentExpression(expression)
 			? new KennethParseError({
 					message: `Expected expression to be IdentExpression got ${nodeString(expression)}`,
 				})
@@ -18,5 +18,5 @@ export const testIdentExp = (expression: Exp, value: string) =>
 					? new KennethParseError({
 							message: `Expected ident.TokenLiteral to be ${value}, got ${tokenLiteral(expression)}`,
 						})
-					: Effect.succeed(true);
-	});
+					: Effect.succeed(true),
+	);

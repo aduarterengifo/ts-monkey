@@ -2,7 +2,7 @@ import { Schema } from "effect";
 import { TokenType } from "../token-types/union";
 
 // I'm conviced this is just finite-tokentypes
-export const lexerSymbolSchema = Schema.Literal(
+export const lexerSymbolSchema = Schema.Literals([
 	TokenType.ASSIGN,
 	TokenType.BANG,
 	TokenType.MINUS,
@@ -22,6 +22,6 @@ export const lexerSymbolSchema = Schema.Literal(
 	TokenType.QUOTE,
 	TokenType.LBRACKET,
 	TokenType.RBRACKET,
-);
+]);
 
 export type LexerNextTokenSymbol = typeof lexerSymbolSchema.Type;

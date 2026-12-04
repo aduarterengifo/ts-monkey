@@ -8,23 +8,23 @@ This is an Effect-based TypeScript implementation of the Monkey programming lang
 
 - A complete lexer, parser, and evaluator for the Monkey language
 - Symbolic differentiation capabilities supporting constant, sum, power, product, quotient, and chain rules
-- A web-based REPL interface built with React and Vite
+- A web-based REPL interface built with Effect UI and Vite
 - Trigonometric derivatives implementation
 
 ## Development Commands
 
 ### Core Development
-- `pnpm test` - Run tests with Bun
-- `pnpm vitest` - Run tests with Vitest
-- `pnpm coverage` - Generate test coverage reports
-- `pnpm check` - TypeScript type checking
-- `pnpm lint` - Run ESLint on codebase
-- `pnpm lint-fix` - Auto-fix lint issues
+- `bun run test` - Run the Vitest suite on Bun
+- `bun run vitest` - Run tests with Vitest
+- `bun run coverage` - Generate test coverage reports
+- `bun run check` - TypeScript type checking
+- `bun run lint` - Run Oxlint on the source
+- `bun run lint-fix` - Auto-fix lint issues
 
 ### Application
-- `pnpm repl` - Start the CLI REPL interface
-- `pnpm dev` - Start Vite development server for web interface
-- `pnpm build` - Build the project
+- `bun run repl` - Start the CLI REPL interface
+- `bun run dev` - Start Vite development server for web interface
+- `bun run build` - Build the project
 
 ### Testing
 - Run single test file: `bunx vitest src/tests/vitest/eval/eval.test.ts`
@@ -66,5 +66,5 @@ Located in `src/services/diff/`, implements symbolic differentiation:
 
 ## Entry Points
 - CLI REPL: `src/services/cli.ts`
-- Web interface: `src/vite/main.tsx`
+- Web interface: `src/vite/main.ts`
 - Core interpreter: `src/services/evaluator/index.ts`

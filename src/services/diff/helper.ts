@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import type { IdentExp } from "@/schemas/nodes/exps/ident";
 import type { Exp } from "@/schemas/nodes/exps/union";
 import { BlockStmt } from "@/schemas/nodes/stmts/block";
@@ -6,7 +7,6 @@ import { CallObj } from "@/schemas/objs/call";
 import { FunctionObj } from "@/schemas/objs/function";
 import type { Obj } from "@/schemas/objs/union";
 import type { PolynomialObj } from "@/schemas/objs/unions/polynomials";
-import { Effect } from "effect";
 import { createEnvironment } from "../object/environment";
 
 export const makeLambda = (

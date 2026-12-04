@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { type StringToken, stringTokenSchema } from "src/schemas/token/string";
+import { type StringToken, stringTokenSchema } from "@/schemas/token/string";
 
 export type StrExp = {
 	readonly _tag: "StrExp";
@@ -12,7 +12,7 @@ export const StrExp = Schema.TaggedStruct("StrExp", {
 	value: Schema.String,
 });
 
-export const StrExpEq = Schema.equivalence(StrExp);
+export const StrExpEq = Schema.toEquivalence(StrExp);
 
 export const nativeToStrExp = (str: string) =>
 	StrExp.make({

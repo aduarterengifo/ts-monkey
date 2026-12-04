@@ -1,1 +1,1 @@
-export type INode = {};
+export type INode = object;

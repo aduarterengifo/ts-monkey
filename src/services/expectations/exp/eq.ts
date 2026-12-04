@@ -1,15 +1,15 @@
+import { Effect, pipe, Schema } from "effect";
 import { KennethEvalError } from "@/errors/kenneth/eval";
 import { BoolExp } from "@/schemas/nodes/exps/boolean";
 import { IdentExp } from "@/schemas/nodes/exps/ident";
 import { IntExp } from "@/schemas/nodes/exps/int";
 import { StrExp } from "@/schemas/nodes/exps/str";
 import type { Exp } from "@/schemas/nodes/exps/union";
-import { Effect, Schema, pipe } from "effect";
 
 export const expectIdentExpEq = (exp: Exp, expected: string) =>
 	pipe(
 		exp,
-		Schema.decodeUnknown(IdentExp),
+		Schema.decodeUnknownEffect(IdentExp),
 		Effect.filterOrFail(
 			(exp) => exp.value === expected,
 			(exp) =>
@@ -22,7 +22,7 @@ export const expectIdentExpEq = (exp: Exp, expected: string) =>
 export const expectStrExpEq = (exp: Exp, expected: string) =>
 	pipe(
 		exp,
-		Schema.decodeUnknown(StrExp),
+		Schema.decodeUnknownEffect(StrExp),
 		Effect.filterOrFail(
 			(exp) => exp.value === expected,
 			(exp) =>
@@ -35,7 +35,7 @@ export const expectStrExpEq = (exp: Exp, expected: string) =>
 export const expectIntExpEq = (exp: Exp, expected: number) =>
 	pipe(
 		exp,
-		Schema.decodeUnknown(IntExp),
+		Schema.decodeUnknownEffect(IntExp),
 		Effect.filterOrFail(
 			(exp) => exp.value === expected,
 			(exp) =>
@@ -48,7 +48,7 @@ export const expectIntExpEq = (exp: Exp, expected: number) =>
 export const expectBooleanExpEq = (exp: Exp, expected: boolean) =>
 	pipe(
 		exp,
-		Schema.decodeUnknown(BoolExp),
+		Schema.decodeUnknownEffect(BoolExp),
 		Effect.filterOrFail(
 			(exp) => exp.value === expected,
 			(exp) =>

@@ -1,6 +1,6 @@
+import { Effect, Schema } from "effect";
 import { ExpStmt } from "@/schemas/nodes/stmts/exp";
 import { Parser } from "@/services/parser";
-import { Effect, Schema } from "effect";
 
 export const getExpFromProgram = (input: string, optimized = false) =>
 	Effect.gen(function* () {
@@ -11,8 +11,8 @@ export const getExpFromProgram = (input: string, optimized = false) =>
 			? yield* parser.parseProgramOptimized
 			: yield* parser.parseProgram;
 
-		const [{ expression }] = yield* Schema.decodeUnknown(Schema.Tuple(ExpStmt))(
-			program.statements,
-		);
+		const [{ expression }] = yield* Schema.decodeUnknownEffect(
+			Schema.Tuple([ExpStmt]),
+		)(program.statements);
 		return expression;
 	});

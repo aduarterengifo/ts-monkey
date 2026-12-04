@@ -10,5 +10,5 @@ export type ExpStmt = {
 
 export const ExpStmt = Schema.TaggedStruct("ExpStmt", {
 	token: tokenSchema,
-	expression: Schema.suspend((): Schema.Schema<Exp> => Exp),
+	expression: Schema.suspend((): Schema.Codec<Exp> => Exp),
 });

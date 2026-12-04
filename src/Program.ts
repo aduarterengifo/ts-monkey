@@ -1,3 +1,3 @@
-import * as Effect from "effect/Effect"
+import * as Effect from "effect/Effect";
 
-Effect.runPromise(Effect.log("Hello, World!"))
+void Effect.runPromise(Effect.log("Hello, World!"));

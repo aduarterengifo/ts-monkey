@@ -28,7 +28,7 @@
 // }
 
 // class Exp1 extends Schema.TaggedClass<Exp1>()('Exp1', {
-// 	value: Schema.suspend((): Schema.Schema<Exp, ExpEncoded> => Exp),
+// 	value: Schema.suspend((): Schema.Codec<Exp, ExpEncoded> => Exp),
 // }) {
 // 	expressionNode() {}
 // }

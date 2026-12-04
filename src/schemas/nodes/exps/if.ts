@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { type IfToken, ifTokenSchema } from "src/schemas/token/if";
+import { type IfToken, ifTokenSchema } from "@/schemas/token/if";
 import { BlockStmt } from "../stmts/block";
 import { Exp } from "./union";
 
@@ -13,7 +13,7 @@ export type IfExp = {
 
 export const IfExp = Schema.TaggedStruct("IfExp", {
 	token: ifTokenSchema,
-	condition: Schema.suspend((): Schema.Schema<Exp> => Exp),
+	condition: Schema.suspend((): Schema.Codec<Exp> => Exp),
 	consequence: BlockStmt,
 	alternative: Schema.optional(BlockStmt),
 });

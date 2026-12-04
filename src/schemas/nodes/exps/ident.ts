@@ -9,7 +9,7 @@ export const IdentExp = Schema.TaggedStruct("IdentExp", {
 
 export type IdentExp = typeof IdentExp.Type;
 
-export const IdentExpEq = Schema.equivalence(IdentExp);
+export const IdentExpEq = Schema.toEquivalence(IdentExp);
 
 export const expectIdentEquivalence = (a: IdentExp, b: IdentExp) =>
 	Effect.gen(function* () {

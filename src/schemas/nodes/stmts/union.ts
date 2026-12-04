@@ -6,9 +6,8 @@ import { ReturnStmt } from "./return";
 
 export type Stmt = BlockStmt | ExpStmt | LetStmt | ReturnStmt;
 
-export const Stmt = Schema.suspend(
-	(): Schema.Schema<Stmt> =>
-		Schema.Union(BlockStmt, ExpStmt, LetStmt, ReturnStmt),
+export const Stmt = Schema.suspend((): Schema.Codec<Stmt> =>
+	Schema.Union([BlockStmt, ExpStmt, LetStmt, ReturnStmt]),
 );
 
 export const { $is: isStmt, $match: matchStmt } = Data.taggedEnum<Stmt>();
