@@ -9,7 +9,7 @@ import { stringTokenSchema } from "../../string";
 import { boolTokenSchema } from "../boolean";
 import { prefixTokenSchema } from "../prefix";
 
-export const prefixParseFnTokenSchema = Schema.Union(
+export const prefixParseFnTokenSchema = Schema.Union([
 	identTokenSchema,
 	intTokenSchema,
 	ifTokenSchema,
@@ -19,6 +19,6 @@ export const prefixParseFnTokenSchema = Schema.Union(
 	stringTokenSchema,
 	groupedTokenSchema,
 	LBRACKET,
-);
+]);
 
 export type PrefixParseFnToken = typeof prefixParseFnTokenSchema.Type;

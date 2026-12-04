@@ -21,12 +21,12 @@ export interface InfixObjEncoded extends Schema.Struct.Type<typeof fields> {
 
 export const InfixObj = Schema.TaggedStruct("InfixObj", {
 	...fields,
-	left: Schema.suspend((): Schema.Schema<Obj, ObjEncoded> => Obj),
-	right: Schema.suspend((): Schema.Schema<Obj, ObjEncoded> => Obj),
+	left: Schema.suspend((): Schema.Codec<Obj, ObjEncoded> => Obj),
+	right: Schema.suspend((): Schema.Codec<Obj, ObjEncoded> => Obj),
 	operator: infixOperatorSchema,
 });
 
-export const infixObjEq = Schema.equivalence(InfixObj);
+export const infixObjEq = Schema.toEquivalence(InfixObj);
 
 export const OpInfixObj = (op: InfixOperator) => (left: Obj, right: Obj) =>
 	InfixObj.make({

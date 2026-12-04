@@ -1,5 +1,5 @@
-import { type Token, tokenSchema } from "@/schemas/token/unions/all";
 import { Schema } from "effect";
+import { type Token, tokenSchema } from "@/schemas/token/unions/all";
 import { Exp } from "./union";
 
 export type IndexExp = {
@@ -11,6 +11,6 @@ export type IndexExp = {
 
 export const IndexExp = Schema.TaggedStruct("IndexExp", {
 	token: tokenSchema,
-	left: Schema.suspend((): Schema.Schema<Exp> => Exp),
-	index: Schema.suspend((): Schema.Schema<Exp> => Exp),
+	left: Schema.suspend((): Schema.Codec<Exp> => Exp),
+	index: Schema.suspend((): Schema.Codec<Exp> => Exp),
 });

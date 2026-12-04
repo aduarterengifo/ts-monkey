@@ -1,7 +1,7 @@
-import { Effect } from 'effect'
-import { KennethParseError } from 'src/errors/kenneth/parse'
-import { StrExpEq, type StrExp } from 'src/schemas/nodes/exps/str'
-import { nativeToExp } from 'src/schemas/nodes/exps/union'
+import { Effect } from "effect";
+import { KennethParseError } from "@/errors/kenneth/parse";
+import { type StrExp, StrExpEq } from "@/schemas/nodes/exps/str";
+import { nativeToExp } from "@/schemas/nodes/exps/union";
 
 export const testStrExp = (strExp: StrExp, value: string) =>
 	Effect.gen(function* () {
@@ -9,5 +9,5 @@ export const testStrExp = (strExp: StrExp, value: string) =>
 			? yield* new KennethParseError({
 					message: `strExp not equal ${strExp.value} !== ${value}`,
 				})
-			: undefined
-	})
+			: undefined;
+	});

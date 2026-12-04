@@ -1,5 +1,5 @@
-import { Effect, Either, Match, Schema } from "effect";
-import { decodeUnknownEither } from "effect/ParseResult";
+import { Effect, Match, Result, Schema } from "effect";
+import { decodeUnknownResult } from "effect/Schema";
 import { InfixExp } from "../../schemas/nodes/exps/infix";
 import { IntExp } from "../../schemas/nodes/exps/int";
 import { StrExp } from "../../schemas/nodes/exps/str";
@@ -15,72 +15,69 @@ import {
 	STRING_OPERATOR_TO_FUNCTION_MAP,
 } from "../evaluator/constants";
 
-export const constantFoldingOverStmt = (
+export const constantFoldingOverStmt: (
 	stmt: Stmt,
-): Effect.Effect<Stmt, never, never> =>
-	Match.value(stmt).pipe(
-		Match.tag("BlockStmt", ({ token, statements }) =>
-			Effect.gen(function* () {
-				return BlockStmt.make({
-					token,
-					statements: yield* Effect.all(
-						statements.map(constantFoldingOverStmt),
-					),
-				});
-			}),
-		),
-		Match.tag("ExpStmt", ({ token, expression }) =>
-			Effect.gen(function* () {
-				return ExpStmt.make({
-					token,
-					expression: yield* constantFoldingOverExp(expression),
-				});
-			}),
-		),
-		Match.tag("ReturnStmt", ({ token, value }) =>
-			Effect.gen(function* () {
-				return ReturnStmt.make({
-					token,
-					value: yield* constantFoldingOverExp(value),
-				});
-			}),
-		),
-		Match.tag("LetStmt", ({ token, name, value }) =>
-			Effect.gen(function* () {
-				return LetStmt.make({
-					token,
-					name,
-					value: yield* constantFoldingOverExp(value),
-				});
-			}),
-		),
-		Match.exhaustive,
-	);
+) => Effect.Effect<Stmt, never, never> = Match.fn((stmt: Stmt) => stmt).pipe(
+	Match.tag("BlockStmt", ({ token, statements }) =>
+		Effect.gen(function* () {
+			return BlockStmt.make({
+				token,
+				statements: yield* Effect.forEach(statements, constantFoldingOverStmt),
+			});
+		}),
+	),
+	Match.tag("ExpStmt", ({ token, expression }) =>
+		Effect.gen(function* () {
+			return ExpStmt.make({
+				token,
+				expression: yield* constantFoldingOverExp(expression),
+			});
+		}),
+	),
+	Match.tag("ReturnStmt", ({ token, value }) =>
+		Effect.gen(function* () {
+			return ReturnStmt.make({
+				token,
+				value: yield* constantFoldingOverExp(value),
+			});
+		}),
+	),
+	Match.tag("LetStmt", ({ token, name, value }) =>
+		Effect.gen(function* () {
+			return LetStmt.make({
+				token,
+				name,
+				value: yield* constantFoldingOverExp(value),
+			});
+		}),
+	),
+	Match.exhaustive,
+);
 
-const constantFoldingOverExp = (exp: Exp): Effect.Effect<Exp, never, never> =>
-	Match.value(exp).pipe(
+const constantFoldingOverExp: (exp: Exp) => Effect.Effect<Exp, never, never> =
+	Match.fn((exp: Exp) => exp).pipe(
 		Match.tag("InfixExp", ({ token, left, operator, right }) =>
 			Effect.gen(function* () {
 				const foldedLeft = yield* constantFoldingOverExp(left);
 				const foldedRight = yield* constantFoldingOverExp(right);
 
-				const intResult = Schema.decodeUnknownEither(
+				const intResult = Schema.decodeUnknownResult(
 					Schema.Struct({ left: IntExp, right: IntExp }),
 				)({
 					left: foldedLeft,
 					right: foldedRight,
 				});
 
-				if (Either.isRight(intResult)) {
+				if (Result.isSuccess(intResult)) {
 					return nativeToExp(
 						OPERATOR_TO_FUNCTION_MAP[operator](
-							intResult.right.left.value,
-							intResult.right.right.value,
+							intResult.success.left.value,
+							intResult.success.right.value,
 						),
 					);
 				}
 
-				const strResult = decodeUnknownEither(
+				const strResult = decodeUnknownResult(
 					Schema.Struct({
 						left: StrExp,
 						operator: Schema.Literal(TokenType.PLUS),
@@ -88,11 +85,11 @@ const constantFoldingOverExp = (exp: Exp): Effect.Effect<Exp, never, never> =>
 					}),
 				)({ left: foldedLeft, operator, right: foldedRight });
 
-				if (Either.isRight(strResult)) {
+				if (Result.isSuccess(strResult)) {
 					return nativeToExp(
-						STRING_OPERATOR_TO_FUNCTION_MAP[strResult.right.operator](
-							strResult.right.left.value,
-							strResult.right.right.value,
+						STRING_OPERATOR_TO_FUNCTION_MAP[strResult.success.operator](
+							strResult.success.left.value,
+							strResult.success.right.value,
 						),
 					);
 				}
@@ -104,5 +101,5 @@ const constantFoldingOverExp = (exp: Exp): Effect.Effect<Exp, never, never> =>
 				});
 			}),
 		),
-		Match.orElse(() => Effect.succeed(exp)),
+		Match.orElse((other) => Effect.succeed(other)),
 	);

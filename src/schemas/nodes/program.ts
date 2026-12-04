@@ -10,5 +10,5 @@ export type Program = {
 
 export const Program = Schema.TaggedStruct("Program", {
 	token: tokenSchema,
-	statements: Schema.Array(Schema.suspend((): Schema.Schema<Stmt> => Stmt)),
+	statements: Schema.Array(Schema.suspend((): Schema.Codec<Stmt> => Stmt)),
 });

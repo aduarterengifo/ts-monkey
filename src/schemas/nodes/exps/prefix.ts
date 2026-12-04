@@ -2,8 +2,8 @@ import { Schema } from "effect";
 import {
 	type PrefixOperator,
 	prefixOperatorSchema,
-} from "src/schemas/prefix-operator";
-import { type Token, tokenSchema } from "src/schemas/token/unions/all";
+} from "@/schemas/prefix-operator";
+import { type Token, tokenSchema } from "@/schemas/token/unions/all";
 import { Exp } from "./union";
 
 export type PrefixExp = {
@@ -16,7 +16,7 @@ export type PrefixExp = {
 export const PrefixExp = Schema.TaggedStruct("PrefixExp", {
 	token: tokenSchema,
 	operator: prefixOperatorSchema,
-	right: Schema.suspend((): Schema.Schema<Exp> => Exp),
+	right: Schema.suspend((): Schema.Codec<Exp> => Exp),
 });
 
 export const opPrefixExp = (op: PrefixOperator) => (right: Exp) =>

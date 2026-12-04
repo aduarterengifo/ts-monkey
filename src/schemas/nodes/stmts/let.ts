@@ -10,7 +10,7 @@ export type LetStmt = {
 };
 
 export const LetStmt = Schema.TaggedStruct("LetStmt", {
-	name: Schema.suspend((): Schema.Schema<IdentExp> => IdentExp),
+	name: Schema.suspend((): Schema.Codec<IdentExp> => IdentExp),
 	token: letTokenSchema,
-	value: Schema.suspend((): Schema.Schema<Exp> => Exp),
+	value: Schema.suspend((): Schema.Codec<Exp> => Exp),
 });

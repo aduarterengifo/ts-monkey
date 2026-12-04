@@ -33,8 +33,8 @@ export const FiniteTokenType = {
 	ILLEGAL: "", // doesn't quite fit.
 } as const;
 
-export const finiteTokenTypeSchema = Schema.Literal(
-	...Object.values(FiniteTokenType),
+export const finiteTokenTypeSchema = Schema.Literals(
+	Object.values(FiniteTokenType),
 );
 
 export type FiniteTokenType = typeof finiteTokenTypeSchema.Type;

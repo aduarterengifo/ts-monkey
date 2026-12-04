@@ -1,19 +1,18 @@
+import { Effect, Schema } from "effect";
 import { IdentExp } from "@/schemas/nodes/exps/ident";
 import { Obj, type ObjEncoded } from "@/schemas/objs/union";
-import { Effect, Schema } from "effect";
-import type { ParseError } from "effect/ParseResult";
 import { objInspect } from ".";
 import { builtins, builtinsKeySchema } from "./builtins";
 
 export const get =
 	(env: Environment) =>
-	(key: string): Effect.Effect<Obj, ParseError, never> =>
+	(key: string): Effect.Effect<Obj, Schema.SchemaError, never> =>
 		Effect.gen(function* () {
 			return (
 				env.store[key] ??
 				(env.outer
 					? yield* get(env.outer)(key)
-					: builtins[yield* Schema.decodeUnknown(builtinsKeySchema)(key)])
+					: builtins[yield* Schema.decodeUnknownEffect(builtinsKeySchema)(key)])
 			);
 		});
 
@@ -35,20 +34,20 @@ export interface EnvironmentEncoded {
 }
 
 export const Environment = Schema.Struct({
-	store: Schema.Record({
-		key: Schema.String,
-		value: Schema.suspend((): Schema.Schema<Obj, ObjEncoded> => Obj),
-	}),
+	store: Schema.Record(
+		Schema.String,
+		Schema.suspend((): Schema.Codec<Obj, ObjEncoded> => Obj),
+	),
 	idents: Schema.Array(IdentExp),
-	outer: Schema.Union(
+	outer: Schema.Union([
 		Schema.suspend(
-			(): Schema.Schema<Environment, EnvironmentEncoded> => Environment,
+			(): Schema.Codec<Environment, EnvironmentEncoded> => Environment,
 		),
 		Schema.Undefined,
-	),
+	]),
 });
 
-export const createEnvironment = (outer?: Environment | undefined) =>
+export const createEnvironment = (outer?: Environment) =>
 	Environment.make({
 		store: {},
 		outer,
@@ -60,7 +59,9 @@ export const printStore = (env: Environment): string => {
 	for (const key in env.store) {
 		if (key in env.store) {
 			const value = env.store[key];
-			output += `${key}: ${objInspect(value)}\n`;
+			if (value !== undefined) {
+				output += `${key}: ${objInspect(value)}\n`;
+			}
 		}
 	}
 

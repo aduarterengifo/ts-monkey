@@ -1,6 +1,6 @@
-import { TokenType } from '../token-types/union'
-import { createTokenLiteralSchema } from '../utils/create-token-literal-schema'
+import { TokenType } from "../token-types/union";
+import { createTokenLiteralSchema } from "../utils/create-token-literal-schema";
 
-export const ifTokenSchema = createTokenLiteralSchema(TokenType.IF)
+export const ifTokenSchema = createTokenLiteralSchema(TokenType.IF);
 
-export type IfToken = typeof ifTokenSchema.Type
+export type IfToken = typeof ifTokenSchema.Type;

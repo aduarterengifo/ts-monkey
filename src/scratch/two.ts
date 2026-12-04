@@ -1,13 +1,8 @@
+import { Console, Effect, Schema } from "effect";
+import { nativeToExp } from "@/schemas/nodes/exps/union";
+import { ReturnStmt } from "@/schemas/nodes/stmts/return";
+import { isExpStmt, Stmt } from "@/schemas/nodes/stmts/union";
 import { nodeString } from "@/schemas/nodes/union";
-import { Console, Effect } from "effect";
-import { Schema } from "effect";
-import { nativeToExp } from "src/schemas/nodes/exps/union";
-import { ReturnStmt } from "src/schemas/nodes/stmts/return";
-import {
-	type Stmt,
-	isExpStmt,
-	Stmt,
-} from "src/schemas/nodes/stmts/union";
 
 const program = Effect.gen(function* () {
 	const istmt = nativeToExp(6);
@@ -15,10 +10,10 @@ const program = Effect.gen(function* () {
 		token: { _tag: "let", literal: "let" },
 		value: istmt,
 	}) as Stmt;
-	yield* Console.log(Schema.decodeUnknownSync(Stmt)(rstmt));
+	yield* Console.log(yield* Schema.decodeEffect(Stmt)(rstmt));
 
 	if (isExpStmt(rstmt)) {
-		console.log(`${nodeString(rstmt)}`);
+		yield* Effect.log(`${nodeString(rstmt)}`);
 	}
 }).pipe(
 	Effect.withSpan("program", {

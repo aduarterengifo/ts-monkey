@@ -7,7 +7,7 @@ export interface IdentObj {
 }
 
 export const IdentObj = Schema.TaggedStruct("IdentObj", {
-	identExp: Schema.suspend((): Schema.Schema<IdentExp> => IdentExp),
+	identExp: Schema.suspend((): Schema.Codec<IdentExp> => IdentExp),
 });
 
-export const identObjEq = Schema.equivalence(IdentObj);
+export const identObjEq = Schema.toEquivalence(IdentObj);

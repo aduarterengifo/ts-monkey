@@ -10,5 +10,5 @@ export type BlockStmt = {
 
 export const BlockStmt = Schema.TaggedStruct("BlockStmt", {
 	token: tokenSchema,
-	statements: Schema.Array(Schema.suspend((): Schema.Schema<Stmt> => Stmt)),
+	statements: Schema.Array(Schema.suspend((): Schema.Codec<Stmt> => Stmt)),
 });

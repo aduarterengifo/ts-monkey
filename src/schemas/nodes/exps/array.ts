@@ -1,5 +1,5 @@
-import { type Token, tokenSchema } from "@/schemas/token/unions/all";
 import { Schema } from "effect";
+import { type Token, tokenSchema } from "@/schemas/token/unions/all";
 import { Exp } from "./union";
 
 export type ArrayExp = {
@@ -10,5 +10,5 @@ export type ArrayExp = {
 
 export const ArrayExp = Schema.TaggedStruct("ArrayExp", {
 	token: tokenSchema,
-	elements: Schema.Array(Schema.suspend((): Schema.Schema<Exp> => Exp)),
+	elements: Schema.Array(Schema.suspend((): Schema.Codec<Exp> => Exp)),
 });

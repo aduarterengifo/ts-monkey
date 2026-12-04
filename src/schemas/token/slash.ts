@@ -1,6 +1,6 @@
-import { TokenType } from '../token-types/union'
-import { createTokenLiteralSchema } from '../utils/create-token-literal-schema'
+import { TokenType } from "../token-types/union";
+import { createTokenLiteralSchema } from "../utils/create-token-literal-schema";
 
-export const slashTokenSchema = createTokenLiteralSchema(TokenType.SLASH)
+export const slashTokenSchema = createTokenLiteralSchema(TokenType.SLASH);
 
-export type SlashToken = typeof slashTokenSchema.Type
+export type SlashToken = typeof slashTokenSchema.Type;

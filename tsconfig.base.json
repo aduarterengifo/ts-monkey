@@ -1,56 +1,46 @@
 {
-  "compilerOptions": {
-    "jsx": "react-jsx",
-    "strict": true,
-    "exactOptionalPropertyTypes": true,
-    "moduleDetection": "force",
-    "composite": true,
-    "downlevelIteration": true,
-    "resolveJsonModule": true,
-    "esModuleInterop": false,
-    "declaration": true,
-    "skipLibCheck": true,
-    "emitDecoratorMetadata": true,
-    "experimentalDecorators": true,
-    "moduleResolution": "bundler",
-    "lib": [
-      "ES2022",
-      "DOM",
-      "DOM.Iterable"
-    ],
-    "types": [],
-    "isolatedModules": true,
-    "sourceMap": true,
-    "declarationMap": true,
-    "noImplicitReturns": false,
-    "noUnusedLocals": true,
-    "noUnusedParameters": false,
-    "noFallthroughCasesInSwitch": true,
-    "noEmitOnError": false,
-    "noErrorTruncation": false,
-    "allowJs": false,
-    "checkJs": false,
-    "forceConsistentCasingInFileNames": true,
-    "noImplicitAny": true,
-    "noImplicitThis": true,
-    "noUncheckedIndexedAccess": false,
-    "strictNullChecks": true,
-    "baseUrl": ".",
-    "paths": {
-      "@/*": [
-        "./src/*"
-      ],
-      "src/*": [
-        "src/*"
-      ]
-    },
-    "target": "ES2022",
-    "incremental": true,
-    "removeComments": false,
-    "plugins": [
-      {
-        "name": "@effect/language-service"
-      }
-    ]
-  }
+	"compilerOptions": {
+		"strict": true,
+		"allowImportingTsExtensions": true,
+		"exactOptionalPropertyTypes": true,
+		"moduleDetection": "force",
+		"composite": true,
+		"resolveJsonModule": true,
+		"declaration": true,
+		"skipLibCheck": true,
+		"moduleResolution": "bundler",
+		"lib": [
+			"ES2022",
+			"DOM",
+			"DOM.Iterable"
+		],
+		"types": [],
+		"isolatedModules": true,
+		"sourceMap": true,
+		"declarationMap": true,
+		"noImplicitReturns": false,
+		"noUnusedLocals": true,
+		"noFallthroughCasesInSwitch": true,
+		"noEmitOnError": false,
+		"noErrorTruncation": false,
+		"allowJs": false,
+		"checkJs": false,
+		"forceConsistentCasingInFileNames": true,
+		"noImplicitAny": true,
+		"noImplicitThis": true,
+		"strictNullChecks": true,
+		"paths": {
+			"@/*": [
+				"./src/*"
+			],
+			"src/*": [
+				"./src/*"
+			]
+		},
+		"target": "ES2022",
+		"incremental": true,
+		"removeComments": false,
+		"module": "ESNext",
+		"noUncheckedIndexedAccess": true
+	}
 }

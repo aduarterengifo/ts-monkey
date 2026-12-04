@@ -1,7 +1,7 @@
+import { describe, expect, it } from "@effect/vitest";
+import { Effect } from "effect";
 import { TokenType } from "@/schemas/token-types/union";
 import { Lexer } from "@/services/lexer";
-import { describe, expect, it } from "@effect/vitest";
-import { Effect, LogLevel, Logger } from "effect";
 
 const tests: [string, string, [TokenType, string][]][] = [
 	[
@@ -165,10 +165,7 @@ describe("lex tests", () => {
 					expect(token._tag).toBe(expectedType);
 					expect(token.literal).toBe(expectedLiteral);
 				}
-			}).pipe(
-				Effect.provide(Lexer.Default),
-				Logger.withMinimumLogLevel(LogLevel.Debug),
-			),
+			}).pipe(Effect.provide(Lexer.Default)),
 		);
 	}
 });

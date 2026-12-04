@@ -1,16 +1,15 @@
+import * as NodeSdk from "@effect/opentelemetry/NodeSdk";
+import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
+import { BatchSpanProcessor } from "@opentelemetry/sdk-trace";
+import { Effect, type Layer, ManagedRuntime } from "effect";
 import { Evaluator } from "@/services/evaluator";
 import { objInspect } from "@/services/object";
-import { Parser } from "@/services/parser";
-import { NodeSdk } from "@effect/opentelemetry";
-import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
-import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
-import { Effect, Layer, ManagedRuntime } from "effect";
 
 // Create a program with tasks and subtasks
 
 const NodeSdkLive = NodeSdk.layer(() => ({
 	resource: { serviceName: "diff" },
-	spanProcessor: new BatchSpanProcessor(new OTLPTraceExporter()),
+	spanProcessor: new BatchSpanProcessor({ exporter: new OTLPTraceExporter() }),
 }));
 
 const program = (input: string) =>
@@ -21,11 +20,11 @@ const program = (input: string) =>
 		return evaluated;
 	});
 
-ManagedRuntime.make(
-	Layer.mergeAll(Parser.Default, Evaluator.Default),
+void ManagedRuntime.make(
+	Evaluator.Default as Layer.Layer<Evaluator, never, never>,
 ).runPromise(
 	program("diff(fn(x) { sin(3 * x + 2) })(0)").pipe(
 		Effect.provide(NodeSdkLive),
-		Effect.catchAllCause(Effect.logInfo),
+		Effect.catchCause(Effect.logInfo),
 	),
 );

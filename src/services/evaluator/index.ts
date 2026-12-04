@@ -1,10 +1,21 @@
+import { Context, Effect, Layer, Match, Result, Schema } from "effect";
+import type { KennethParseError } from "@/errors/kenneth/parse";
 import type { IndexExp } from "@/schemas/nodes/exps";
 import type { ArrayExp } from "@/schemas/nodes/exps/array";
 import { CallExp } from "@/schemas/nodes/exps/call";
+import type { DiffExp } from "@/schemas/nodes/exps/diff";
 import { FuncExp } from "@/schemas/nodes/exps/function";
-import { ExpStmt } from "@/schemas/nodes/stmts/exp";
+import { IdentExp, IdentExpEq } from "@/schemas/nodes/exps/ident";
+import type { IfExp } from "@/schemas/nodes/exps/if";
+import { OpInfixExp } from "@/schemas/nodes/exps/infix";
+import { nativeToIntExp } from "@/schemas/nodes/exps/int";
+import type { Exp } from "@/schemas/nodes/exps/union";
+import type { Program } from "@/schemas/nodes/program";
+import type { BlockStmt } from "@/schemas/nodes/stmts/block";
+import type { Stmt } from "@/schemas/nodes/stmts/union";
+import { type KNode, matchKnode, nodeString } from "@/schemas/nodes/union";
 import { ArrayObj } from "@/schemas/objs/array";
-import { FALSE, TRUE, nativeBoolToObjectBool } from "@/schemas/objs/bool";
+import { FALSE, nativeBoolToObjectBool, TRUE } from "@/schemas/objs/bool";
 import { BuiltInDiffObj, BuiltInObj } from "@/schemas/objs/built-in";
 import { CallObj } from "@/schemas/objs/call";
 import { FunctionObj } from "@/schemas/objs/function";
@@ -16,23 +27,10 @@ import { ReturnObj } from "@/schemas/objs/return";
 import { StringObj } from "@/schemas/objs/string";
 import type { Obj } from "@/schemas/objs/union";
 import { PolynomialObj } from "@/schemas/objs/unions/polynomials";
+import type { PrefixOperator } from "@/schemas/prefix-operator";
 import { fnTokenSchema } from "@/schemas/token/function-literal";
-import { Effect, Either, Match, Schema } from "effect";
-import type { ParseError } from "effect/ParseResult";
-import type { KennethParseError } from "src/errors/kenneth/parse";
-import type { DiffExp } from "src/schemas/nodes/exps/diff";
-import { IdentExp, IdentExpEq } from "src/schemas/nodes/exps/ident";
-import type { IfExp } from "src/schemas/nodes/exps/if";
-import { OpInfixExp } from "src/schemas/nodes/exps/infix";
-import { nativeToIntExp } from "src/schemas/nodes/exps/int";
-import { type Exp, isIdentExp } from "src/schemas/nodes/exps/union";
-import type { Program } from "src/schemas/nodes/program";
-import type { BlockStmt } from "src/schemas/nodes/stmts/block";
-import type { Stmt } from "src/schemas/nodes/stmts/union";
-import { type KNode, matchKnode, nodeString } from "src/schemas/nodes/union";
-import type { PrefixOperator } from "src/schemas/prefix-operator";
-import { TokenType } from "src/schemas/token-types/union";
-import type { Token } from "src/schemas/token/unions/all";
+import type { Token } from "@/schemas/token/unions/all";
+import { TokenType } from "@/schemas/token-types/union";
 import { KennethEvalError } from "../../errors/kenneth/eval";
 import type { InfixOperator } from "../../schemas/infix-operator";
 import { diffPolynomial } from "../diff/obj";
@@ -43,12 +41,11 @@ import {
 	isIntegerObj,
 	isReturnObj,
 	isStringObj,
-	objInspect,
 } from "../object";
 import { builtInFnMap } from "../object/builtins";
 import {
-	Environment,
 	createEnvironment,
+	Environment,
 	get,
 	set,
 } from "../object/environment";
@@ -58,28 +55,29 @@ import {
 	STRING_OPERATOR_TO_FUNCTION_MAP,
 } from "./constants";
 
-const isContaminatedExpression = (
+const isContaminatedExpression: (
 	exp: Exp,
 	contaminatedIdents: readonly IdentExp[],
-): boolean =>
-	Match.value(exp).pipe(
-		Match.tag("IdentExp", (ident) =>
-			contaminatedIdents.some((id) => IdentExpEq(id, ident)),
-		),
-		Match.tag(
-			"InfixExp",
-			({ left, right }) =>
-				isContaminatedExpression(left, contaminatedIdents) ||
-				isContaminatedExpression(right, contaminatedIdents),
-		),
-		Match.tag("PrefixExp", ({ right }) =>
+) => boolean = Match.fn(
+	(exp: Exp, _contaminatedIdents: readonly IdentExp[]) => exp,
+).pipe(
+	Match.tag("IdentExp", (ident, _exp, contaminatedIdents) =>
+		contaminatedIdents.some((id) => IdentExpEq(id, ident)),
+	),
+	Match.tag(
+		"InfixExp",
+		({ left, right }, _exp, contaminatedIdents) =>
+			isContaminatedExpression(left, contaminatedIdents) ||
 			isContaminatedExpression(right, contaminatedIdents),
-		),
-		Match.tag("CallExp", ({ args }) =>
-			args.some((arg) => isContaminatedExpression(arg, contaminatedIdents)),
-		),
-		Match.orElse(() => false),
-	);
+	),
+	Match.tag("PrefixExp", ({ right }, _exp, contaminatedIdents) =>
+		isContaminatedExpression(right, contaminatedIdents),
+	),
+	Match.tag("CallExp", ({ args }, _exp, contaminatedIdents) =>
+		args.some((arg) => isContaminatedExpression(arg, contaminatedIdents)),
+	),
+	Match.orElse(() => false),
+);
 
 // this error is what we pay for!!!
 const nodeEvalMatch = (env: Environment) =>
@@ -123,7 +121,7 @@ const nodeEvalMatch = (env: Environment) =>
 		CallExp: ({ fn, args }) =>
 			Effect.all([Eval(fn)(env), evalExpressions(args, env)]).pipe(
 				Effect.flatMap(([fnEval, argsEval]) =>
-					Schema.decodeUnknown(Schema.Union(FunctionObj, BuiltInObj))(
+					Schema.decodeUnknownEffect(Schema.Union([FunctionObj, BuiltInObj]))(
 						fnEval,
 					).pipe(
 						Effect.flatMap((obj) =>
@@ -133,11 +131,11 @@ const nodeEvalMatch = (env: Environment) =>
 								);
 
 								const either =
-									Schema.decodeUnknownEither(BuiltInDiffObj)(fnEval);
+									Schema.decodeUnknownResult(BuiltInDiffObj)(fnEval);
 
-								return yield* Either.isRight(either) && identoverlap
+								return yield* Result.isSuccess(either) && identoverlap
 									? Effect.succeed(
-											CallObj.make({ fn: either.right, args: argsEval }),
+											CallObj.make({ fn: either.success, args: argsEval }),
 										)
 									: applyFunction(obj)(argsEval);
 							}),
@@ -155,13 +153,28 @@ const evalIndexExp = (indexExp: IndexExp) => (env: Environment) =>
 	Effect.all([Eval(indexExp.left)(env), Eval(indexExp.index)(env)]).pipe(
 		Effect.flatMap(([left, index]) =>
 			Effect.all([
-				Schema.decodeUnknown(ArrayObj)(left),
-				Schema.decodeUnknown(IntegerObj)(index),
+				Schema.decodeUnknownEffect(ArrayObj)(left),
+				Schema.decodeUnknownEffect(IntegerObj)(index),
 			]).pipe(
 				Effect.flatMap(([{ elements }, { value }]) =>
-					Schema.decodeUnknown(
-						Schema.Number.pipe(Schema.between(0, elements.length - 1)),
-					)(value).pipe(Effect.flatMap((idx) => Effect.succeed(elements[idx]))),
+					Schema.decodeEffect(
+						Schema.Int.pipe(
+							Schema.check(
+								Schema.isBetween({ minimum: 0, maximum: elements.length - 1 }),
+							),
+						),
+					)(value).pipe(
+						Effect.flatMap((idx) => {
+							const element = elements[idx];
+							return element === undefined
+								? Effect.fail(
+										new KennethEvalError({
+											message: `index out of bounds: ${idx}`,
+										}),
+									)
+								: Effect.succeed(element);
+						}),
+					),
 				),
 			),
 		),
@@ -183,7 +196,7 @@ export const Eval =
 		env: Environment,
 	): Effect.Effect<
 		Obj,
-		KennethEvalError | ParseError | KennethParseError,
+		KennethEvalError | Schema.SchemaError | KennethParseError,
 		never
 	> =>
 		nodeEvalMatch(env)(node).pipe(Effect.withSpan("eval.Eval"));
@@ -199,64 +212,69 @@ export const evalDiff = (diffExp: DiffExp) =>
 			idents: [...env.idents, ...diffExp.params],
 		});
 		const softEval = yield* Eval(diffExp.exp)(newEnv).pipe(
-			Effect.flatMap(Schema.decodeUnknown(PolynomialObj)),
+			Effect.flatMap(Schema.decodeUnknownEffect(PolynomialObj)),
 		);
 
-		const diffSoftEval = yield* diffPolynomial(softEval, diffExp.params[0]);
+		const diffParam = diffExp.params[0];
+		if (!diffParam) {
+			return yield* new KennethEvalError({
+				message: "diff requires at least one parameter",
+			});
+		}
+		const diffSoftEval = yield* diffPolynomial(softEval, diffParam);
 
 		// maybe simplest will be to convert back to exp and Eval.
-		const convertToExp = (obj: PolynomialObj): Effect.Effect<Exp, ParseError> =>
+		const convertToExp = (
+			obj: PolynomialObj,
+		): Effect.Effect<Exp, Schema.SchemaError> =>
 			Match.value(obj).pipe(
 				Match.tag("IntegerObj", ({ value }) =>
 					Effect.succeed(nativeToIntExp(value)),
 				),
 				Match.tag("IdentObj", ({ identExp }) => Effect.succeed(identExp)),
 				Match.tag("InfixObj", ({ left, operator, right }) =>
-					Effect.all(
-						[left, right].map((obj: Obj) =>
-							Schema.decodeUnknown(PolynomialObj)(obj).pipe(
-								Effect.flatMap(convertToExp),
-							),
+					Effect.all([
+						Schema.decodeUnknownEffect(PolynomialObj)(left).pipe(
+							Effect.flatMap(convertToExp),
 						),
-					).pipe(
-						Effect.flatMap(([leftVal, rightVal]) =>
-							Effect.succeed(OpInfixExp(operator)(leftVal)(rightVal)),
+						Schema.decodeUnknownEffect(PolynomialObj)(right).pipe(
+							Effect.flatMap(convertToExp),
+						),
+					]).pipe(
+						Effect.map(([leftVal, rightVal]) =>
+							OpInfixExp(operator)(leftVal)(rightVal),
 						),
 					),
 				),
 				Match.tag("CallObj", ({ fn, args }) =>
-					Effect.all(
-						args.map((arg) =>
-							Schema.decodeUnknown(PolynomialObj)(arg).pipe(
-								Effect.flatMap(convertToExp),
-							),
+					Effect.forEach(args, (arg) =>
+						Schema.decodeUnknownEffect(PolynomialObj)(arg).pipe(
+							Effect.flatMap(convertToExp),
 						),
 					).pipe(
-						Effect.flatMap((convertedArgs) =>
-							Effect.succeed(
-								CallExp.make({
-									token: { _tag: "(", literal: "(" },
-									fn: Match.value(fn).pipe(
-										Match.tag("BuiltInObj", ({ fn }) =>
-											IdentExp.make({
-												token: { _tag: "IDENT", literal: fn },
-												value: fn,
-											}),
-										),
-										Match.tag("FunctionObj", ({ params, body }) =>
-											FuncExp.make({
-												token: fnTokenSchema.make({
-													literal: "fn",
-												}),
-												parameters: params,
-												body,
-											}),
-										),
-										Match.exhaustive,
+						Effect.map((convertedArgs) =>
+							CallExp.make({
+								token: { _tag: "(", literal: "(" },
+								fn: Match.value(fn).pipe(
+									Match.tag("BuiltInObj", ({ fn }) =>
+										IdentExp.make({
+											token: { _tag: "IDENT", literal: fn },
+											value: fn,
+										}),
 									),
-									args: convertedArgs,
-								}),
-							),
+									Match.tag("FunctionObj", ({ params, body }) =>
+										FuncExp.make({
+											token: fnTokenSchema.make({
+												literal: "fn",
+											}),
+											parameters: params,
+											body,
+										}),
+									),
+									Match.exhaustive,
+								),
+								args: convertedArgs,
+							}),
 						),
 					),
 				),
@@ -287,41 +305,46 @@ export const applyFunction = (fn: FunctionObj | BuiltInObj) => (args: Obj[]) =>
 	);
 
 export const extendFunctionEnv = (fn: FunctionObj, args: Obj[]) =>
-	Effect.gen(function* () {
+	Effect.sync(() => {
 		const env = createEnvironment(fn.env);
 		for (let i = 0; i < fn.params.length; i++) {
-			set(env)(fn.params[i].value, args[i]);
+			const param = fn.params[i];
+			const arg = args[i];
+			if (param && arg !== undefined) {
+				set(env)(param.value, arg);
+			}
 		}
-		return yield* Effect.succeed(env);
+		return env;
 	}).pipe(Effect.withSpan("eval.extendFunctionEnv"));
 
 export const unwrapReturnvalue = (obj: Obj) =>
 	isReturnObj(obj) ? obj.value : obj;
 
 export const evalExpressions = (exps: readonly Exp[], env: Environment) =>
-	Effect.all(exps.map((exp) => Eval(exp)(env))).pipe(
+	Effect.forEach(exps, (exp) => Eval(exp)(env)).pipe(
 		Effect.withSpan("eval.evalExpressions"),
 	);
 
 export const evalIdentExpression = (ident: IdentExp, env: Environment) =>
 	get(env)(ident.value).pipe(Effect.withSpan("eval.evalIdentExpression"));
 
-export const evalIfExpression = (ie: IfExp, env: Environment) =>
-	Effect.gen(function* () {
-		const condition = yield* Eval(ie.condition)(env).pipe(Effect.map(isTruthy));
-		return condition
-			? yield* Eval(ie.consequence)(env)
-			: ie.alternative
-				? yield* Eval(ie.alternative)(env)
-				: NULL;
-	}).pipe(Effect.withSpan("eval.evalIfExpression"));
+export const evalIfExpression = Effect.fn("eval.evalIfExpression")(function* (
+	ie: IfExp,
+	env: Environment,
+) {
+	const condition = yield* Eval(ie.condition)(env).pipe(Effect.map(isTruthy));
+	return condition
+		? yield* Eval(ie.consequence)(env)
+		: ie.alternative
+			? yield* Eval(ie.alternative)(env)
+			: NULL;
+});
 
-export const isTruthy = (obj: Obj) =>
-	Match.value(obj).pipe(
-		Match.tag("NullObj", () => false),
-		Match.tag("BooleanObj", (obj) => obj.value),
-		Match.orElse(() => true),
-	);
+export const isTruthy = Match.fn((obj: Obj) => obj).pipe(
+	Match.tag("NullObj", () => false),
+	Match.tag("BooleanObj", (obj) => obj.value),
+	Match.orElse(() => true),
+);
 
 const evalStatements = (stmts: readonly Stmt[], env: Environment) =>
 	Effect.gen(function* () {
@@ -358,7 +381,7 @@ export const evalInfixExpression =
 				return evalIntegerInfixExpression(operator, left, right);
 			}
 			if (isStringObj(left) && isStringObj(right)) {
-				const plus = yield* Schema.decodeUnknown(
+				const plus = yield* Schema.decodeUnknownEffect(
 					Schema.Literal(TokenType.PLUS),
 				)(operator);
 				return evalStringInfixExpression(plus, left, right);
@@ -377,13 +400,14 @@ export const evalInfixExpression =
 			});
 		}).pipe(Effect.withSpan("eval.evalInfixExpression"));
 
-const nativeToObj = (result: number | boolean | string) =>
-	Match.value(result).pipe(
-		Match.when(Match.boolean, (bool) => nativeBoolToObjectBool(bool)),
-		Match.when(Match.number, (num) => IntegerObj.make({ value: num })),
-		Match.when(Match.string, (str) => StringObj.make({ value: str })),
-		Match.exhaustive,
-	);
+const nativeToObj = Match.fn(
+	(result: number | boolean | string) => result,
+).pipe(
+	Match.when(Match.boolean, (bool) => nativeBoolToObjectBool(bool)),
+	Match.when(Match.number, (num) => IntegerObj.make({ value: num })),
+	Match.when(Match.string, (str) => StringObj.make({ value: str })),
+	Match.exhaustive,
+);
 
 export const evalIntegerInfixExpression = (
 	operator: InfixOperator,
@@ -405,7 +429,7 @@ export const evalPrefixExpression =
 		Match.value(operator).pipe(
 			Match.when(TokenType.BANG, () => evalBangOperatorExpression(right)),
 			Match.when(TokenType.MINUS, () =>
-				Schema.decodeUnknown(IntegerObj)(right).pipe(
+				Schema.decodeUnknownEffect(IntegerObj)(right).pipe(
 					Effect.flatMap(evalMinusPrefixOperatorExpression),
 				),
 			),
@@ -435,43 +459,48 @@ export type ProgramInterpretation = {
 	};
 };
 
-export class Evaluator extends Effect.Service<Evaluator>()("Evaluator", {
-	effect: Effect.gen(function* () {
-		const parser = yield* Parser;
-		const run = (input: string) =>
-			Effect.gen(function* () {
+export class Evaluator extends Context.Service<Evaluator>()(
+	"monkey/Evaluator",
+	{
+		make: Effect.gen(function* () {
+			const parser = yield* Parser;
+			const run = Effect.fn("eval.run")(function* (input: string) {
 				yield* parser.init(input);
 				const program = yield* parser.parseProgramOptimized;
 				const env = createEnvironment();
 				return yield* nodeEvalMatch(env)(program);
-			}).pipe(Effect.withSpan("eval.run"));
-
-		const runAndInterpret = (
-			input: string,
-		): Effect.Effect<
-			ProgramInterpretation,
-			ParseError | KennethEvalError | KennethParseError,
-			never
-		> =>
-			Effect.gen(function* () {
-				yield* parser.init(input);
-				const program = yield* parser.parseProgram;
-				const lexerStory = yield* parser.getLexerStory;
-				const parserStory = yield* parser.getParserStory;
-				const env = createEnvironment();
-				const evaluation = yield* nodeEvalMatch(env)(program);
-				return {
-					program,
-					evaluation,
-					lexerStory,
-					parserStory,
-				};
 			});
 
-		return {
-			run,
-			runAndInterpret,
-		};
-	}),
-	dependencies: [Parser.Default],
-}) {}
+			const runAndInterpret = (
+				input: string,
+				env: Environment = createEnvironment(),
+			): Effect.Effect<
+				ProgramInterpretation,
+				Schema.SchemaError | KennethEvalError | KennethParseError,
+				never
+			> =>
+				Effect.gen(function* () {
+					yield* parser.init(input);
+					const program = yield* parser.parseProgram;
+					const lexerStory = yield* parser.getLexerStory;
+					const parserStory = yield* parser.getParserStory;
+					const evaluation = yield* nodeEvalMatch(env)(program);
+					return {
+						program,
+						evaluation,
+						lexerStory,
+						parserStory,
+					};
+				});
+
+			return {
+				run,
+				runAndInterpret,
+			};
+		}),
+	},
+) {
+	static readonly Default = Layer.effect(Evaluator)(Evaluator.make).pipe(
+		Layer.provide(Parser.Default),
+	);
+}

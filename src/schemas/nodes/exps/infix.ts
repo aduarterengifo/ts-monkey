@@ -2,8 +2,8 @@ import { Schema } from "effect";
 import {
 	type InfixOperator,
 	infixOperatorSchema,
-} from "src/schemas/infix-operator";
-import { type Token, tokenSchema } from "src/schemas/token/unions/all";
+} from "@/schemas/infix-operator";
+import { type Token, tokenSchema } from "@/schemas/token/unions/all";
 import { Exp } from "./union";
 
 export type InfixExp = {
@@ -17,8 +17,8 @@ export type InfixExp = {
 export const InfixExp = Schema.TaggedStruct("InfixExp", {
 	token: tokenSchema,
 	operator: infixOperatorSchema,
-	left: Schema.suspend((): Schema.Schema<Exp> => Exp),
-	right: Schema.suspend((): Schema.Schema<Exp> => Exp),
+	left: Schema.suspend((): Schema.Codec<Exp> => Exp),
+	right: Schema.suspend((): Schema.Codec<Exp> => Exp),
 });
 
 export const OpInfixExp = (op: InfixOperator) => (left: Exp) => (right: Exp) =>

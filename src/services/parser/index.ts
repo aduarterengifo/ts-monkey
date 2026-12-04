@@ -1,26 +1,25 @@
+import { Context, Effect, Layer, Match, Schema } from "effect";
 import { IndexExp } from "@/schemas/nodes/exps";
 import { ArrayExp } from "@/schemas/nodes/exps/array";
-import { Effect, Match, Schema } from "effect";
-import type { ParseError } from "effect/ParseResult";
-import { BoolExp } from "src/schemas/nodes/exps/boolean";
-import { CallExp } from "src/schemas/nodes/exps/call";
-import { FuncExp } from "src/schemas/nodes/exps/function";
-import { IdentExp } from "src/schemas/nodes/exps/ident";
-import { IfExp } from "src/schemas/nodes/exps/if";
-import { InfixExp } from "src/schemas/nodes/exps/infix";
-import { IntExp } from "src/schemas/nodes/exps/int";
-import { PrefixExp } from "src/schemas/nodes/exps/prefix";
-import { StrExp } from "src/schemas/nodes/exps/str";
-import type { Exp } from "src/schemas/nodes/exps/union";
-import { Program } from "src/schemas/nodes/program";
-import { BlockStmt } from "src/schemas/nodes/stmts/block";
-import { ExpStmt } from "src/schemas/nodes/stmts/exp";
-import { LetStmt } from "src/schemas/nodes/stmts/let";
-import { ReturnStmt } from "src/schemas/nodes/stmts/return";
-import type { Stmt } from "src/schemas/nodes/stmts/union";
-import { TokenType } from "src/schemas/token-types/union";
-import type { Token } from "src/schemas/token/unions/all";
-import type { KennethParseError } from "../../errors/kenneth/parse";
+import { BoolExp } from "@/schemas/nodes/exps/boolean";
+import { CallExp } from "@/schemas/nodes/exps/call";
+import { FuncExp } from "@/schemas/nodes/exps/function";
+import { IdentExp } from "@/schemas/nodes/exps/ident";
+import { IfExp } from "@/schemas/nodes/exps/if";
+import { InfixExp } from "@/schemas/nodes/exps/infix";
+import { IntExp } from "@/schemas/nodes/exps/int";
+import { PrefixExp } from "@/schemas/nodes/exps/prefix";
+import { StrExp } from "@/schemas/nodes/exps/str";
+import type { Exp } from "@/schemas/nodes/exps/union";
+import { Program } from "@/schemas/nodes/program";
+import { BlockStmt } from "@/schemas/nodes/stmts/block";
+import { ExpStmt } from "@/schemas/nodes/stmts/exp";
+import { LetStmt } from "@/schemas/nodes/stmts/let";
+import { ReturnStmt } from "@/schemas/nodes/stmts/return";
+import type { Stmt } from "@/schemas/nodes/stmts/union";
+import type { Token } from "@/schemas/token/unions/all";
+import { TokenType } from "@/schemas/token-types/union";
+import { KennethParseError } from "../../errors/kenneth/parse";
 import { infixOperatorSchema } from "../../schemas/infix-operator";
 import type { FnToken } from "../../schemas/token/function-literal";
 import { type IdentToken, identTokenSchema } from "../../schemas/token/ident";
@@ -49,8 +48,8 @@ import {
 } from "./precedence";
 import { ParserStateService } from "./state";
 
-export class Parser extends Effect.Service<Parser>()("Parser", {
-	effect: Effect.gen(function* () {
+export class Parser extends Context.Service<Parser>()("monkey/Parser", {
+	make: Effect.gen(function* () {
 		const {
 			getCurToken,
 			getPeekToken,
@@ -58,71 +57,59 @@ export class Parser extends Effect.Service<Parser>()("Parser", {
 			setPeekTokenAndSave,
 			getCurTokenHistory,
 			getPeekTokenHistory,
+			resetHistory,
 		} = yield* ParserStateService;
 		const lexer = yield* Lexer;
 
 		const nextToken = Effect.gen(function* () {
 			yield* setCurTokenAndSave(yield* getPeekToken);
 			yield* setPeekTokenAndSave(yield* lexer.nextToken);
-		}).pipe(Effect.withSpan("parser.nextToken"));
+		});
 
-		const init = (input: string) =>
-			Effect.gen(function* () {
-				yield* lexer.init(input);
-				yield* nextToken;
-				yield* nextToken;
-			}).pipe(Effect.withSpan("parser.init"));
+		// Both the lexer and parser interpretability histories are scoped to a single
+		// input: dropping them here keeps the story reported by getLexerStory /
+		// getParserStory about this parse alone.
+		const init = Effect.fnUntraced(function* (input: string) {
+			yield* resetHistory;
+			yield* lexer.init(input);
+			yield* nextToken;
+			yield* nextToken;
+		});
 
 		const tokenIs = (token: Token, tokenType: TokenType) =>
 			token._tag === tokenType;
 
 		const peekTokenIs = (tokenType: TokenType) =>
-			getPeekToken
-				.pipe(
-					Effect.flatMap((peekToken) =>
-						Effect.succeed(tokenIs(peekToken, tokenType)),
-					),
-				)
-				.pipe(Effect.withSpan("parser.peekTokenIs"));
+			getPeekToken.pipe(
+				Effect.map((peekToken) => tokenIs(peekToken, tokenType)),
+			);
 
 		const curTokenIs = (tokenType: TokenType) =>
-			getCurToken
-				.pipe(
-					Effect.flatMap((curToken) =>
-						Effect.succeed(tokenIs(curToken, tokenType)),
-					),
-				)
-				.pipe(Effect.withSpan("parser.curTokenIs"));
+			getCurToken.pipe(Effect.map((curToken) => tokenIs(curToken, tokenType)));
 
 		const parseIdentifier = (curToken: IdentToken) =>
-			Schema.decodeUnknown(identTokenSchema)(curToken)
-				.pipe(
-					Effect.flatMap((identToken) =>
-						Effect.succeed(
-							IdentExp.make({ token: identToken, value: identToken.literal }),
-						),
-					),
-				)
-				.pipe(Effect.withSpan("parser.parseIdentifier"));
+			Schema.decodeEffect(identTokenSchema)(curToken).pipe(
+				Effect.map((identToken) =>
+					IdentExp.make({ token: identToken, value: identToken.literal }),
+				),
+			);
 
 		const parseIntegerLiteral = (curToken: IntToken) =>
 			Effect.succeed(
 				IntExp.make({ token: curToken, value: Number(curToken.literal) }),
-			).pipe(Effect.withSpan("parser.parseIntegerLiteral"));
+			);
 
 		const parseBooleanLiteral = (curToken: BoolToken) =>
 			curTokenIs(TokenType.TRUE).pipe(
-				Effect.flatMap((value) =>
-					Effect.succeed(
-						BoolExp.make({
-							token: curToken,
-							value,
-						}),
-					),
+				Effect.map((value) =>
+					BoolExp.make({
+						token: curToken,
+						value,
+					}),
 				),
 			);
 
-		const parseGroupedExpression = (curToken: Token) =>
+		const parseGroupedExpression = (_curToken: Token) =>
 			Effect.gen(function* () {
 				yield* nextToken;
 
@@ -164,7 +151,7 @@ export class Parser extends Effect.Service<Parser>()("Parser", {
 
 				const consequence = yield* parseBlockStatement;
 
-				let alternative: BlockStmt | undefined = undefined;
+				let alternative: BlockStmt | undefined;
 
 				if (yield* peekTokenIs(TokenType.ELSE)) {
 					yield* nextToken;
@@ -189,7 +176,7 @@ export class Parser extends Effect.Service<Parser>()("Parser", {
 			}
 
 			yield* nextToken;
-			const identToken = yield* Schema.decodeUnknown(identTokenSchema)(
+			const identToken = yield* Schema.decodeUnknownEffect(identTokenSchema)(
 				yield* getCurToken,
 			);
 			const identExp = IdentExp.make({
@@ -201,7 +188,7 @@ export class Parser extends Effect.Service<Parser>()("Parser", {
 			while (yield* peekTokenIs(TokenType.COMMA)) {
 				yield* nextToken;
 				yield* nextToken;
-				const identToken = yield* Schema.decodeUnknown(identTokenSchema)(
+				const identToken = yield* Schema.decodeUnknownEffect(identTokenSchema)(
 					yield* getCurToken,
 				);
 				const identExp = IdentExp.make({
@@ -255,9 +242,7 @@ export class Parser extends Effect.Service<Parser>()("Parser", {
 
 		const parseArrayExp = () =>
 			Effect.all([getCurToken, parseExpressionList(TokenType.RBRACKET)]).pipe(
-				Effect.flatMap(([token, elements]) =>
-					Effect.succeed(ArrayExp.make({ token, elements })),
-				),
+				Effect.map(([token, elements]) => ArrayExp.make({ token, elements })),
 			);
 
 		const parseIndexExp = (left: Exp) =>
@@ -275,30 +260,45 @@ export class Parser extends Effect.Service<Parser>()("Parser", {
 		// normalize with current naming conventions
 		// I feel like I can go stricter with types but
 		// I don't want to mess up the whole exp that will turn into something that you will be ok with false negatives
-		const getPrefixParseFunction = (token: PrefixParseFnToken) =>
-			Match.value(token)
-				.pipe(
-					Match.tag(TokenType.IDENT, parseIdentifier),
-					Match.tag(TokenType.INT, parseIntegerLiteral),
-					Match.tag(TokenType.IF, parseIfExpression),
-					Match.tag(TokenType.FUNCTION, parseFunctionLiteral),
-					Match.tag(TokenType.TRUE, parseBooleanLiteral),
-					Match.tag(TokenType.FALSE, parseBooleanLiteral),
-					Match.tag(TokenType.BANG, parsePrefixExpression),
-					Match.tag(TokenType.MINUS, parsePrefixExpression),
-					Match.tag(TokenType.STRING, parseStringLiteral),
-					Match.tag(TokenType.LPAREN, parseGroupedExpression),
-					Match.tag(TokenType.LBRACKET, parseArrayExp),
-					Match.exhaustive,
-				)
-				.pipe(Effect.withSpan("parser.getPrefixParseFunction"));
+		// Plain switch over the token tag rather than Match.value over the recursive
+		// token union, whose v4 typings collapse the matcher channel to `never`.
+		const getPrefixParseFunction = Effect.fnUntraced(function* (
+			token: PrefixParseFnToken,
+		) {
+			switch (token._tag) {
+				case TokenType.IDENT:
+					return yield* parseIdentifier(token);
+				case TokenType.INT:
+					return yield* parseIntegerLiteral(token);
+				case TokenType.IF:
+					return yield* parseIfExpression(token);
+				case TokenType.FUNCTION:
+					return yield* parseFunctionLiteral(token);
+				case TokenType.TRUE:
+				case TokenType.FALSE:
+					return yield* parseBooleanLiteral(token);
+				case TokenType.BANG:
+				case TokenType.MINUS:
+					return yield* parsePrefixExpression(token);
+				case TokenType.STRING:
+					return yield* parseStringLiteral(token);
+				case TokenType.LPAREN:
+					return yield* parseGroupedExpression(token);
+				case TokenType.LBRACKET:
+					return yield* parseArrayExp();
+				default:
+					return yield* new KennethParseError({
+						message: `no prefix parse function for ${(token as { _tag: string })._tag}`,
+					});
+			}
+		});
 
 		const parseExpression = (
 			precendence: Precedence,
-		): Effect.Effect<Exp, ParseError | KennethParseError, never> =>
+		): Effect.Effect<Exp, Schema.SchemaError | KennethParseError, never> =>
 			Effect.gen(function* () {
 				const curToken = yield* getCurToken;
-				const prefixParseFnToken = yield* Schema.decodeUnknown(
+				const prefixParseFnToken = yield* Schema.decodeUnknownEffect(
 					prefixParseFnTokenSchema,
 				)(curToken);
 				const prefix = yield* getPrefixParseFunction(prefixParseFnToken);
@@ -310,7 +310,7 @@ export class Parser extends Effect.Service<Parser>()("Parser", {
 				) {
 					const peekToken = yield* getPeekToken;
 
-					const infixParseFnToken = yield* Schema.decodeUnknown(
+					const infixParseFnToken = yield* Schema.decodeUnknownEffect(
 						infixParseFnTokenSchema,
 					)(peekToken);
 
@@ -322,31 +322,31 @@ export class Parser extends Effect.Service<Parser>()("Parser", {
 				}
 
 				return leftExp;
-			}).pipe(Effect.withSpan("parser.parseExpression"));
+			});
 
 		// the correct way, would be for curToken to be provided as an argument, that way the types would FLOW.
 		// in the current setup, I believe I am getting curToken *twice*.
-		const parsePrefixExpression = (curToken: PrefixToken) =>
-			Effect.gen(function* () {
-				yield* nextToken;
+		const parsePrefixExpression = Effect.fnUntraced(function* (
+			curToken: PrefixToken,
+		) {
+			yield* nextToken;
 
-				const prefixExpression = PrefixExp.make({
-					token: curToken,
-					operator: curToken.literal,
-					right: yield* parseExpression(PREFIX),
-				});
+			const prefixExpression = PrefixExp.make({
+				token: curToken,
+				operator: curToken.literal,
+				right: yield* parseExpression(PREFIX),
+			});
 
-				return prefixExpression;
-			}).pipe(Effect.withSpan("parser.parsePrefixExpression"));
+			return prefixExpression;
+		});
 
-		const expectPeek = (tokenType: TokenType) =>
-			Effect.gen(function* () {
-				const peekToken = yield* getPeekToken;
+		const expectPeek = Effect.fnUntraced(function* (tokenType: TokenType) {
+			const peekToken = yield* getPeekToken;
 
-				yield* Schema.decodeUnknown(Schema.Literal(tokenType))(peekToken._tag);
+			yield* Schema.decodeEffect(Schema.Literal(tokenType))(peekToken._tag);
 
-				yield* nextToken;
-			}).pipe(Effect.withSpan("parser.expectPeek"));
+			yield* nextToken;
+		});
 
 		const parseCallExpression = (fn: Exp) =>
 			Effect.gen(function* () {
@@ -357,30 +357,33 @@ export class Parser extends Effect.Service<Parser>()("Parser", {
 				});
 			});
 
+		const infixParseFnMatch = Match.fn(
+			(token: InfixParseFnToken) => token,
+		).pipe(
+			Match.tag(TokenType.PLUS, () => parseInfixExpressions),
+			Match.tag(TokenType.MINUS, () => parseInfixExpressions),
+			Match.tag(TokenType.SLASH, () => parseInfixExpressions),
+			Match.tag(TokenType.ASTERISK, () => parseInfixExpressions),
+			Match.tag(TokenType.EQ, () => parseInfixExpressions),
+			Match.tag(TokenType.NOT_EQ, () => parseInfixExpressions),
+			Match.tag(TokenType.LT, () => parseInfixExpressions),
+			Match.tag(TokenType.GT, () => parseInfixExpressions),
+			Match.tag(TokenType.EXPONENT, () => parseInfixExpressions),
+			Match.tag(TokenType.LPAREN, () => parseCallExpression),
+			Match.tag(TokenType.LBRACKET, () => parseIndexExp),
+			Match.exhaustive,
+		);
+
 		const getInfixParseFunction = (token: InfixParseFnToken) =>
-			Effect.succeed(
-				Match.value(token).pipe(
-					Match.tag(TokenType.PLUS, () => parseInfixExpressions),
-					Match.tag(TokenType.MINUS, () => parseInfixExpressions),
-					Match.tag(TokenType.SLASH, () => parseInfixExpressions),
-					Match.tag(TokenType.ASTERISK, () => parseInfixExpressions),
-					Match.tag(TokenType.EQ, () => parseInfixExpressions),
-					Match.tag(TokenType.NOT_EQ, () => parseInfixExpressions),
-					Match.tag(TokenType.LT, () => parseInfixExpressions),
-					Match.tag(TokenType.GT, () => parseInfixExpressions),
-					Match.tag(TokenType.EXPONENT, () => parseInfixExpressions),
-					Match.tag(TokenType.LPAREN, () => parseCallExpression),
-					Match.tag(TokenType.LBRACKET, () => parseIndexExp),
-					Match.exhaustive,
-				),
-			).pipe(Effect.withSpan("parser.getInfixParseFunction"));
+			Effect.succeed(infixParseFnMatch(token));
 
 		const parseLetStatement = Effect.gen(function* () {
 			const curToken = yield* getCurToken;
-			const letToken = yield* Schema.decodeUnknown(letTokenSchema)(curToken);
+			const letToken =
+				yield* Schema.decodeUnknownEffect(letTokenSchema)(curToken);
 			yield* nextToken;
 
-			const identToken = yield* Schema.decodeUnknown(identTokenSchema)(
+			const identToken = yield* Schema.decodeUnknownEffect(identTokenSchema)(
 				yield* getCurToken,
 			); // grosss
 
@@ -400,12 +403,12 @@ export class Parser extends Effect.Service<Parser>()("Parser", {
 			}
 
 			return LetStmt.make({ name: identifier, token: letToken, value });
-		}).pipe(Effect.withSpan("parser.parseLetStatement"));
+		});
 
 		const parseReturnStatement = Effect.gen(function* () {
 			const curToken = yield* getCurToken;
 			const returnToken =
-				yield* Schema.decodeUnknown(returnTokenSchema)(curToken);
+				yield* Schema.decodeUnknownEffect(returnTokenSchema)(curToken);
 			yield* nextToken;
 
 			const returnValue = yield* parseExpression(LOWEST);
@@ -415,7 +418,7 @@ export class Parser extends Effect.Service<Parser>()("Parser", {
 			}
 
 			return ReturnStmt.make({ token: returnToken, value: returnValue });
-		}).pipe(Effect.withSpan("parser.parseReturnStatement"));
+		});
 
 		const parseExpressionStatement = Effect.gen(function* () {
 			const curToken = yield* getCurToken;
@@ -429,18 +432,17 @@ export class Parser extends Effect.Service<Parser>()("Parser", {
 			}
 
 			return expStmt;
-		}).pipe(Effect.withSpan("parser.parseExpressionStatement"));
+		});
 
-		const parseStatement = (curToken: Token) =>
-			Match.value(curToken)
-				.pipe(
-					Match.when({ _tag: TokenType.LET }, () => parseLetStatement),
-					Match.when({ _tag: TokenType.RETURN }, () => parseReturnStatement),
-					Match.orElse(() => parseExpressionStatement),
-				)
-				.pipe(Effect.withSpan("parser.parseStatement"));
+		const statementParserMatch = Match.fn((curToken: Token) => curToken).pipe(
+			Match.when({ _tag: TokenType.LET }, () => parseLetStatement),
+			Match.when({ _tag: TokenType.RETURN }, () => parseReturnStatement),
+			Match.orElse(() => parseExpressionStatement),
+		);
 
-		const parseProgram = Effect.gen(function* () {
+		const parseStatement = (curToken: Token) => statementParserMatch(curToken);
+
+		const parseProgramImpl = Effect.gen(function* () {
 			const statements: Stmt[] = [];
 
 			let curToken = yield* getCurToken;
@@ -452,12 +454,17 @@ export class Parser extends Effect.Service<Parser>()("Parser", {
 			}
 			const program = Program.make({ token: curToken, statements });
 			return program;
-		}).pipe(Effect.withSpan("parser.parseProgram"));
+		});
+
+		const parseProgram = parseProgramImpl.pipe(
+			Effect.withSpan("parser.parseProgram"),
+		);
 
 		const parseProgramOptimized = Effect.gen(function* () {
-			const program = yield* parseProgram;
-			const statements = yield* Effect.all(
-				program.statements.map(constantFoldingOverStmt),
+			const program = yield* parseProgramImpl;
+			const statements = yield* Effect.forEach(
+				program.statements,
+				constantFoldingOverStmt,
 			);
 			return Program.make({ token: program.token, statements });
 		}).pipe(Effect.withSpan("parser.parseProgramOptimized"));
@@ -483,7 +490,7 @@ export class Parser extends Effect.Service<Parser>()("Parser", {
 
 				const right = yield* parseExpression(precedence);
 
-				const operator = yield* Schema.decodeUnknown(infixOperatorSchema)(
+				const operator = yield* Schema.decodeUnknownEffect(infixOperatorSchema)(
 					curToken.literal,
 				);
 
@@ -505,5 +512,9 @@ export class Parser extends Effect.Service<Parser>()("Parser", {
 			getParserStory,
 		};
 	}),
-	dependencies: [Lexer.Default, ParserStateService.Default],
-}) {}
+}) {
+	static readonly Default = Layer.effect(Parser)(Parser.make).pipe(
+		Layer.provide(Lexer.Default),
+		Layer.provide(ParserStateService.Default),
+	);
+}

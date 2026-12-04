@@ -1,4 +1,4 @@
-import { TokenType } from '../schemas/token-types/union'
+import { TokenType } from "../schemas/token-types/union";
 
 export const keywords = {
 	fn: TokenType.FUNCTION,
@@ -8,10 +8,10 @@ export const keywords = {
 	if: TokenType.IF,
 	else: TokenType.ELSE,
 	return: TokenType.RETURN,
-} as const
+} as const;
 
 export function lookupIndent(ident: string) {
 	return ident in keywords
 		? keywords[ident as keyof typeof keywords]
-		: TokenType.IDENT
+		: TokenType.IDENT;
 }

@@ -1,22 +1,44 @@
-import { Effect, Match } from 'effect'
-import { KennethParseError } from 'src/errors/kenneth/parse'
-import { BoolExpEq, type BoolExp } from 'src/schemas/nodes/exps/boolean'
-import { IntExpEq, type IntExp } from 'src/schemas/nodes/exps/int'
-import { StrExpEq, type StrExp } from 'src/schemas/nodes/exps/str'
-import { nativeToExp } from 'src/schemas/nodes/exps/union'
+import { Effect, Match } from "effect";
+import { KennethParseError } from "@/errors/kenneth/parse";
+import { BoolExpEq } from "@/schemas/nodes/exps/boolean";
+import { IdentExpEq, nativeToIdentExp } from "@/schemas/nodes/exps/ident";
+import { IntExpEq } from "@/schemas/nodes/exps/int";
+import { StrExpEq } from "@/schemas/nodes/exps/str";
+import { type Exp, nativeToExp } from "@/schemas/nodes/exps/union";
 
 export const testLiteralExpression = (
-	exp: IntExp | StrExp | BoolExp,
+	exp: Exp,
 	value: string | number | boolean,
 ) =>
 	Effect.gen(function* () {
 		return !Match.value(exp).pipe(
-			Match.tag('StrExp', (strExp) => StrExpEq(strExp, nativeToExp(value))),
-			Match.tag('IntExp', (intExp) => IntExpEq(intExp, nativeToExp(value))),
-			Match.tag('BoolExp', (boolExp) => BoolExpEq(boolExp, nativeToExp(value))),
+			Match.tag(
+				"StrExp",
+				(strExp) =>
+					typeof value === "string" && StrExpEq(strExp, nativeToExp(value)),
+			),
+			Match.tag(
+				"IntExp",
+				(intExp) =>
+					typeof value === "number" && IntExpEq(intExp, nativeToExp(value)),
+			),
+			Match.tag(
+				"BoolExp",
+				(boolExp) =>
+					typeof value === "boolean" && BoolExpEq(boolExp, nativeToExp(value)),
+			),
+			// A string value tests an identifier (Monkey's testLiteralExpression
+			// treats strings as identifier names, not string literals).
+			Match.tag(
+				"IdentExp",
+				(identExp) =>
+					typeof value === "string" &&
+					IdentExpEq(identExp, nativeToIdentExp(value)),
+			),
+			Match.orElse(() => false),
 		)
 			? yield* new KennethParseError({
-					message: `${exp._tag} not equal ${exp.value} !== ${value}`,
+					message: `${exp._tag} not equal to ${value}`,
 				})
-			: undefined
-	})
+			: undefined;
+	});

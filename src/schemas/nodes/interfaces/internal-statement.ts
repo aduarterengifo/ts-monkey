@@ -1,3 +1,3 @@
 export interface IStatement {
-	readonly statementNode: () => void
+	readonly statementNode: () => void;
 }

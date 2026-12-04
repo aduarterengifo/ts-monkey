@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { tokenSchema } from "src/schemas/token/unions/all";
+import { tokenSchema } from "@/schemas/token/unions/all";
 
 export const BoolExp = Schema.TaggedStruct("BoolExp", {
 	token: tokenSchema,
@@ -8,7 +8,7 @@ export const BoolExp = Schema.TaggedStruct("BoolExp", {
 
 export type BoolExp = typeof BoolExp.Type;
 
-export const BoolExpEq = Schema.equivalence(BoolExp);
+export const BoolExpEq = Schema.toEquivalence(BoolExp);
 
 export const nativeToBoolExp = (bool: boolean) =>
 	BoolExp.make({

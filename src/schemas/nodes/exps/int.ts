@@ -9,10 +9,10 @@ export type IntExp = {
 
 export const IntExp = Schema.TaggedStruct("IntExp", {
 	token: intTokenSchema,
-	value: Schema.Number,
+	value: Schema.Finite,
 });
 
-export const IntExpEq = Schema.equivalence(IntExp);
+export const IntExpEq = Schema.toEquivalence(IntExp);
 
 export const nativeToIntExp = (int: number) =>
 	IntExp.make({
